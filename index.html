@@ -1055,7 +1055,7 @@ async function _doSave(){
     // Use raw fetch — bypasses Supabase JS client's internal getSession() calls
     // which hang on some networks. The JWT token was captured at login time.
     const newVersion = _dbVersion + 1;
-    const url = SUPABASE_URL.trim().replace(/\/+$/,'')+'/rest/v1/lab_state';
+    const url = SUPABASE_URL.trim().replace(/\/+$/,'')+'/rest/v1/lab_state?on_conflict=user_id';
     console.log('[save] POST',url);
 
     const controller = new AbortController();
