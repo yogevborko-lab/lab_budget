@@ -1052,14 +1052,10 @@ async function _doSave(){
     const withTimeout=(p,ms)=>Promise.race([p,
       new Promise((_,rej)=>setTimeout(()=>rej(new Error('NO_RESPONSE')),ms))]);
 
-    // Get current session token for raw-fetch fallback
-    const sessionRes = await withTimeout(_sb.auth.getSession(), 10000);
-    const token = sessionRes?.data?.session?.access_token;
-    if(!token) throw new Error('פג תוקף החיבור — רענן את הדף');
-    console.log('[save] got token, doing upsert');
-
-    // Direct UPSERT — no RPC function needed
+    // Direct UPSERT — the _sb client uses its cached session automatically.
+    // No getSession() call needed (that makes a network request that can hang).
     const newVersion = _dbVersion + 1;
+    console.log('[save] sending upsert to Supabase...');
     const {data,error} = await withTimeout(
       _sb.from('lab_state')
         .upsert({
