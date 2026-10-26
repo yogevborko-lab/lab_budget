@@ -848,6 +848,20 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--primary)
 
 <div class="toast" id="toast" hidden></div>
 
+<!-- Lightweight confirm dialog (replaces browser confirm() which is blocked in some contexts) -->
+<div class="moverlay" id="modal-confirm" hidden style="z-index:10000">
+  <div class="mcard" style="max-width:340px">
+    <div class="mhdr"><span class="mtitle" id="confirm-title">אישור</span></div>
+    <div style="padding:1.2rem 1.4rem">
+      <p id="confirm-msg" style="margin:0 0 1.2rem;font-size:.97rem;line-height:1.5"></p>
+      <div style="display:flex;gap:.7rem;justify-content:flex-end">
+        <button class="btn btn-g" onclick="closeModal('modal-confirm');if(window._confirmReject)window._confirmReject()">ביטול</button>
+        <button class="btn" id="confirm-ok-btn" style="background:var(--red,#e53e3e);border-color:var(--red,#e53e3e);color:#fff" onclick="closeModal('modal-confirm');if(window._confirmResolve)window._confirmResolve()">אישור</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 // ─── DEFAULT DATA (from Excel files) ───────────────────────────────────────
 //@@BUDGET_DATA_START@@
@@ -940,10 +954,11 @@ async function handleLogin(e){
 }
 
 async function handleLogout(){
-  if(!confirm('להתנתק?')) return;
-  await _sb.auth.signOut();
-  showLoginScreen();
-  _currentUser=null; _dbVersion=0;
+  showConfirm('להתנתק מהחשבון?', async()=>{
+    await _sb.auth.signOut();
+    showLoginScreen();
+    _currentUser=null; _dbVersion=0;
+  });
 }
 
 function _makeEmptyState(){
@@ -1032,10 +1047,9 @@ async function _doSave(){
   if(_saving){ _saveQueued=true; return; }
   _saving=true; updateSyncStatus('saving');
   try{
-    const {data,error}=await _sb.rpc('save_lab_state',{
-      p_state_data     : S,
-      p_expected_version: _dbVersion
-    });
+    const rpcCall=_sb.rpc('save_lab_state',{p_state_data:S, p_expected_version:_dbVersion});
+    const timeoutP=new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout after 15s')),15000));
+    const {data,error}=await Promise.race([rpcCall, timeoutP]);
     if(error) throw error;
     if(data && data.error==='conflict'){
       _conflictData = data.server_state||null;
@@ -1072,18 +1086,24 @@ async function resolveConflict(choice){
 }
 
 function loadExampleData(skipConfirm){
-  if(!skipConfirm&&!confirm('פעולה זו תחליף את כל הנתונים הנוכחיים בנתוני דוגמה. להמשיך?')) return;
-  S=JSON.parse(JSON.stringify(EXAMPLE_DATA));
-  _migrate(S); _dbVersion=0; save(); render();
-  document.getElementById('first-use-overlay').hidden=true;
-  toast('נטענו נתוני דוגמה 📋');
+  const doLoad=()=>{
+    S=JSON.parse(JSON.stringify(EXAMPLE_DATA));
+    _migrate(S); _dbVersion=0; save(); render();
+    document.getElementById('first-use-overlay').hidden=true;
+    toast('נטענו נתוני דוגמה 📋');
+  };
+  if(skipConfirm) doLoad();
+  else showConfirm('פעולה זו תחליף את כל הנתונים הנוכחיים בנתוני דוגמה. להמשיך?',doLoad);
 }
 
 function startEmpty(skipConfirm){
-  if(!skipConfirm&&!confirm('פעולה זו תמחק את כל הנתונים. להמשיך?')) return;
-  S=_makeEmptyState(); _dbVersion=0; save(); render();
-  document.getElementById('first-use-overlay').hidden=true;
-  toast('הנתונים נוקו — מוכן להתחלה חדשה 🗒️');
+  const doEmpty=()=>{
+    S=_makeEmptyState(); _dbVersion=0; save(); render();
+    document.getElementById('first-use-overlay').hidden=true;
+    toast('הנתונים נוקו — מוכן להתחלה חדשה 🗒️');
+  };
+  if(skipConfirm) doEmpty();
+  else showConfirm('פעולה זו תמחק את כל הנתונים. להמשיך?',doEmpty);
 }
 
 function initSupabase(){
@@ -2007,7 +2027,7 @@ function collectYearlyPlan(){
 
 function saveBudget(){
   const name=document.getElementById('b-name').value.trim();
-  if(!name){ alert('יש להזין שם תקציב'); return; }
+  if(!name){ toast('⚠️ יש להזין שם תקציב'); document.getElementById('b-name').focus(); return; }
   const payments=[...document.querySelectorAll('.pay-row')].map(row=>({
     id:uid(),
     date:row.querySelector('.pr-date').value,
@@ -2041,9 +2061,11 @@ function saveBudget(){
 }
 function deleteBudget(){
   const id=document.getElementById('b-id').value;
-  if(!id||!confirm('למחוק תקציב זה?')) return;
-  S.budgets=S.budgets.filter(b=>b.id!==id);
-  save(); closeModal('modal-budget'); render(); toast('התקציב נמחק');
+  if(!id) return;
+  showConfirm('למחוק תקציב זה?',()=>{
+    S.budgets=S.budgets.filter(b=>b.id!==id);
+    save(); closeModal('modal-budget'); render(); toast('התקציב נמחק');
+  });
 }
 function toggleArchive(id){
   const b=S.budgets.find(b=>b.id===id);
@@ -2115,7 +2137,7 @@ function addAllocRow(){
 
 function saveEmp(){
   const name=document.getElementById('e-name').value.trim();
-  if(!name){ alert('יש להזין שם'); return; }
+  if(!name){ toast('⚠️ יש להזין שם'); document.getElementById('e-name').focus(); return; }
   const allocs=[...document.getElementById('alloc-rows').querySelectorAll('.form-grid')].map(row=>({
     id:uid(),
     budgetId:row.querySelector('.ar-budget')?.value||'',
@@ -2138,9 +2160,11 @@ function saveEmp(){
 }
 function deleteEmp(){
   const id=document.getElementById('e-id').value;
-  if(!id||!confirm('למחוק עובד זה?')) return;
-  S.employees=S.employees.filter(e=>e.id!==id);
-  save(); closeModal('modal-emp'); render(); toast('העובד נמחק');
+  if(!id) return;
+  showConfirm('למחוק עובד זה?',()=>{
+    S.employees=S.employees.filter(e=>e.id!==id);
+    save(); closeModal('modal-emp'); render(); toast('העובד נמחק');
+  });
 }
 
 // ─── EXPENSE MODAL ────────────────────────────────────────────────────────────
@@ -2183,7 +2207,7 @@ function saveCat(){
   const id=document.getElementById('cat-modal-id').value;
   const label=document.getElementById('cat-modal-label').value.trim();
   const color=document.getElementById('cat-modal-color').value;
-  if(!label){ alert('יש להזין שם קטגוריה'); return; }
+  if(!label){ toast('⚠️ יש להזין שם קטגוריה'); document.getElementById('cat-modal-label').focus(); return; }
   if(!S.settings.expenseCategories) S.settings.expenseCategories=[];
   if(id){
     const c=S.settings.expenseCategories.find(x=>x.id===id);
@@ -2199,9 +2223,12 @@ function deleteCat(id){
     const legacyMap={'equipment_fixed':'fixed_assets','equipment_variable':'equipment','field':'field','other':'other'};
     return (legacyMap[e.category]||e.category)===id;
   });
-  if(inUse&&!confirm('קטגוריה זו בשימוש בהוצאות. להמשיך ולמחוק?')) return;
-  S.settings.expenseCategories=(S.settings.expenseCategories||[]).filter(c=>c.id!==id);
-  save(); renderCatList(); toast('הקטגוריה נמחקה');
+  const doDeleteCat=()=>{
+    S.settings.expenseCategories=(S.settings.expenseCategories||[]).filter(c=>c.id!==id);
+    save(); renderCatList(); toast('הקטגוריה נמחקה');
+  };
+  if(inUse) showConfirm('קטגוריה זו בשימוש בהוצאות. להמשיך ולמחוק?',doDeleteCat);
+  else doDeleteCat();
 }
 
 function openExpModal(id){
@@ -2240,7 +2267,7 @@ function saveExp(){
   const desc=document.getElementById('ex-desc').value.trim();
   const amount=+document.getElementById('ex-amount').value;
   const budgetId=document.getElementById('ex-budget').value;
-  if(!date||!desc||!amount||!budgetId){ alert('יש למלא כל השדות'); return; }
+  if(!date||!desc||!amount||!budgetId){ toast('⚠️ יש למלא כל השדות'); return; }
   const id=document.getElementById('ex-id').value;
   const exp={id:id||uid(),date,description:desc,amountILS:amount,budgetId,category:document.getElementById('ex-cat').value};
   if(id){ const i=S.expenses.findIndex(e=>e.id===id); if(i>=0) S.expenses[i]=exp; }
@@ -2249,9 +2276,11 @@ function saveExp(){
 }
 function deleteExp(){
   const id=document.getElementById('ex-id').value;
-  if(!id||!confirm('למחוק הוצאה זו?')) return;
-  S.expenses=S.expenses.filter(e=>e.id!==id);
-  save(); closeModal('modal-exp'); render(); toast('ההוצאה נמחקה');
+  if(!id) return;
+  showConfirm('למחוק הוצאה זו?',()=>{
+    S.expenses=S.expenses.filter(e=>e.id!==id);
+    save(); closeModal('modal-exp'); render(); toast('ההוצאה נמחקה');
+  });
 }
 
 // ─── LAB MODAL ────────────────────────────────────────────────────────────────
@@ -2270,7 +2299,7 @@ function openLabModal(id){
 }
 function saveLab(){
   const name=document.getElementById('lab-name').value.trim();
-  if(!name){ alert('יש להזין שם מעבדה'); return; }
+  if(!name){ toast('⚠️ יש להזין שם מעבדה'); document.getElementById('lab-name').focus(); return; }
   const id=document.getElementById('lab-id').value;
   if(id){
     const lab=S.interLab.find(l=>l.id===id);
@@ -2282,10 +2311,12 @@ function saveLab(){
 }
 function deleteLab(){
   const id=document.getElementById('lab-id').value;
-  if(!id||!confirm('למחוק מעבדה זו?')) return;
-  S.interLab=S.interLab.filter(l=>l.id!==id);
-  if(activeLab===id){ activeLab=null; }
-  save(); closeModal('modal-lab'); render(); toast('המעבדה נמחקה');
+  if(!id) return;
+  showConfirm('למחוק מעבדה זו?',()=>{
+    S.interLab=S.interLab.filter(l=>l.id!==id);
+    if(activeLab===id){ activeLab=null; }
+    save(); closeModal('modal-lab'); render(); toast('המעבדה נמחקה');
+  });
 }
 
 // ─── DEBT MODAL ───────────────────────────────────────────────────────────────
@@ -2316,7 +2347,7 @@ function saveDebt(){
   const debtId=document.getElementById('debt-id').value;
   const desc=document.getElementById('debt-desc').value.trim();
   const amount=+document.getElementById('debt-amount').value;
-  if(!desc||!amount){ alert('יש למלא תיאור וסכום'); return; }
+  if(!desc||!amount){ toast('⚠️ יש למלא תיאור וסכום'); return; }
   const lab=S.interLab.find(l=>l.id===labId);
   if(!lab) return;
   const item={id:debtId||uid(),description:desc,date:document.getElementById('debt-date').value,amount};
@@ -2328,10 +2359,12 @@ function deleteDebt(){
   const labId=document.getElementById('debt-lab-id').value;
   const dir=document.getElementById('debt-dir').value;
   const id=document.getElementById('debt-id').value;
-  if(!id||!confirm('למחוק רשומה זו?')) return;
-  const lab=S.interLab.find(l=>l.id===labId);
-  if(lab) lab[dir]=lab[dir].filter(d=>d.id!==id);
-  save(); closeModal('modal-debt'); renderInterLab(); toast('הרשומה נמחקה');
+  if(!id) return;
+  showConfirm('למחוק רשומה זו?',()=>{
+    const lab=S.interLab.find(l=>l.id===labId);
+    if(lab) lab[dir]=lab[dir].filter(d=>d.id!==id);
+    save(); closeModal('modal-debt'); renderInterLab(); toast('הרשומה נמחקה');
+  });
 }
 
 // ─── EXPORT / IMPORT ─────────────────────────────────────────────────────────
@@ -2429,14 +2462,14 @@ function copyReport(){
 }
 function doImport(){
   const txt=document.getElementById('import-data').value.trim();
-  if(!txt){ alert('אין נתונים להייבוא'); return; }
-  try{
-    const parsed=JSON.parse(txt);
-    if(!parsed.budgets||!parsed.employees){ alert('פורמט JSON שגוי'); return; }
-    if(!confirm('פעולה זו תחליף את כל הנתונים הנוכחיים. להמשיך?')) return;
+  if(!txt){ toast('⚠️ אין נתונים להייבוא'); return; }
+  let parsed;
+  try{ parsed=JSON.parse(txt); }catch(e){ toast('⚠️ שגיאה בפענוח JSON: '+e.message); return; }
+  if(!parsed.budgets||!parsed.employees){ toast('⚠️ פורמט JSON שגוי'); return; }
+  showConfirm('פעולה זו תחליף את כל הנתונים הנוכחיים. להמשיך?',()=>{
     S=parsed;
     save(); closeModal('modal-export'); render(); toast('הנתונים יובאו בהצלחה');
-  }catch(e){ alert('שגיאה בפענוח JSON: '+e.message); }
+  });
 }
 function generateReport(){
   const d=asOf();
@@ -2495,6 +2528,17 @@ function toast(msg){
   t.textContent=msg; t.hidden=false;
   clearTimeout(toastTimer);
   toastTimer=setTimeout(()=>t.hidden=true,2500);
+}
+
+// ─── CONFIRM (replaces browser confirm() which is blocked in deployed pages) ──
+function showConfirm(msg, onYes, title){
+  document.getElementById('confirm-msg').textContent=msg;
+  if(title) document.getElementById('confirm-title').textContent=title;
+  document.getElementById('modal-confirm').hidden=false;
+  return new Promise(resolve=>{
+    window._confirmResolve=()=>{ resolve(true); onYes&&onYes(); };
+    window._confirmReject=()=>{ resolve(false); };
+  });
 }
 
 // ─── INIT ─────────────────────────────────────────────────────────────────────
