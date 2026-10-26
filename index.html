@@ -1,0 +1,2496 @@
+<title>תקציב מעבדה</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800;900&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.7/dist/umd/supabase.min.js"></script>
+
+<style>
+/* ===== LAYOUT: RTL Hebrew, top-tab nav, responsive grid ===== */
+:root {
+  --bg: #f2f5f3;
+  --surface: #ffffff;
+  --surface2: #edf1ef;
+  --border: #d9e2de;
+  --primary: #2a6454;
+  --primary-lt: #e6f0ed;
+  --primary-dk: #1d4a3d;
+  --green: #2f9e6a;
+  --amber: #d97706;
+  --red: #dc3545;
+  --blue: #2563eb;
+  --purple: #7c3aed;
+  --pink: #db2777;
+  --gray: #64748b;
+  --text: #1a2e28;
+  --text2: #4a6860;
+  --text3: #8aada6;
+  --r: 12px;
+  --rs: 8px;
+  --sh: 0 1px 4px rgba(0,0,0,.08);
+  --sh2: 0 4px 16px rgba(0,0,0,.12);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1d1a; --surface: #1a2e28; --surface2: #223530;
+    --border: #2d4840; --primary: #3d8a74; --primary-lt: #1a3028;
+    --primary-dk: #4da08a; --text: #e0f0ec; --text2: #8ab8ae; --text3: #4a7870;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1d1a; --surface: #1a2e28; --surface2: #223530;
+  --border: #2d4840; --primary: #3d8a74; --primary-lt: #1a3028;
+  --primary-dk: #4da08a; --text: #e0f0ec; --text2: #8ab8ae; --text3: #4a7870;
+  color-scheme: dark;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:'Heebo',system-ui,sans-serif;background:var(--bg);color:var(--text);direction:rtl}
+body{
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:0;font-size:14px;line-height:1.5;
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:60;background:var(--primary)}
+
+/* NAV */
+.nav{
+  background:var(--primary);color:white;
+  position:sticky;top:env(safe-area-inset-top,0px);z-index:50;
+  margin-left:max(-16px,calc(-1*env(safe-area-inset-left,0px)));
+  margin-right:max(-16px,calc(-1*env(safe-area-inset-right,0px)));
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:0;
+  box-shadow:0 2px 8px rgba(0,0,0,.2);
+}
+.nav-inner{max-width:1320px;margin:0 auto;display:flex;align-items:stretch;gap:0}
+.nav-brand{
+  font-size:.9rem;font-weight:900;padding:0 1.25rem 0 0;
+  display:flex;flex-direction:column;justify-content:center;
+  letter-spacing:-.02em;white-space:nowrap;border-left:1px solid rgba(255,255,255,.15);
+  margin-left:.25rem;
+}
+.nav-brand small{font-size:.65rem;font-weight:400;opacity:.65}
+.nav-tabs{display:flex;overflow-x:auto;scrollbar-width:none}
+.nav-tabs::-webkit-scrollbar{display:none}
+.nav-tab{
+  padding:.9rem 1.05rem;font-size:.82rem;font-weight:600;
+  cursor:pointer;border-bottom:3px solid transparent;
+  transition:all .15s;white-space:nowrap;opacity:.65;
+}
+.nav-tab:hover{opacity:.9;background:rgba(255,255,255,.07)}
+.nav-tab.active{opacity:1;border-bottom-color:rgba(255,255,255,.9);background:rgba(255,255,255,.1)}
+.nav-right{margin-right:auto;display:flex;align-items:center;padding-left:.75rem}
+
+/* PERIOD BAR */
+.period-bar{
+  background:var(--surface);border-bottom:1px solid var(--border);
+  margin-left:max(-16px,calc(-1*env(safe-area-inset-left,0px)));
+  margin-right:max(-16px,calc(-1*env(safe-area-inset-right,0px)));
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:.55rem;
+}
+.period-inner{max-width:1320px;margin:0 auto;display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+.period-lbl{font-size:.75rem;font-weight:700;color:var(--text2);white-space:nowrap}
+.period-btns{display:flex;gap:.3rem;flex-wrap:wrap}
+.pb{
+  padding:.2rem .65rem;border-radius:99px;border:1px solid var(--border);
+  background:transparent;color:var(--text2);font-size:.72rem;font-weight:600;
+  cursor:pointer;transition:all .15s;font-family:inherit;
+}
+.pb:hover{border-color:var(--primary);color:var(--primary)}
+.pb.active{background:var(--primary);color:white;border-color:var(--primary)}
+.period-custom{display:flex;align-items:center;gap:.4rem;margin-right:auto}
+.period-custom label{font-size:.72rem;font-weight:600;color:var(--text2)}
+.period-custom input{
+  padding:.2rem .5rem;border-radius:var(--rs);border:1px solid var(--border);
+  font-size:.78rem;color:var(--text);background:var(--bg);font-family:inherit;width:130px;
+}
+.period-asof{font-size:.7rem;color:var(--text3);white-space:nowrap}
+
+/* MAIN */
+.main{max-width:1320px;margin:0 auto;padding-block:1.25rem}
+.view{display:none}.view.active{display:block}
+
+/* STAT CARDS */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:1.25rem}
+@media(max-width:900px){.stats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:480px){.stats{grid-template-columns:1fr}}
+.stat{
+  background:var(--surface);border-radius:var(--r);padding:1.1rem 1.1rem 1rem;
+  box-shadow:var(--sh);border:1px solid var(--border);
+  border-right:4px solid var(--primary);position:relative;overflow:hidden;
+}
+.stat.green{border-right-color:var(--green)}
+.stat.red{border-right-color:var(--red)}
+.stat.amber{border-right-color:var(--amber)}
+.stat-lbl{font-size:.7rem;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:.375rem}
+.stat-val{font-size:1.55rem;font-weight:900;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1;margin-bottom:.2rem}
+.stat-val.green{color:var(--green)}.stat-val.red{color:var(--red)}
+.stat-sub{font-size:.72rem;color:var(--text3)}
+
+/* CARD */
+.card{background:var(--surface);border-radius:var(--r);box-shadow:var(--sh);border:1px solid var(--border)}
+.card-hdr{
+  padding:.9rem 1.125rem;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;gap:.75rem;
+}
+.card-title{font-size:.875rem;font-weight:800;color:var(--text)}
+.card-body{padding:1.125rem}
+.mb5{margin-bottom:1.25rem}
+.mb4{margin-bottom:1rem}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+@media(max-width:768px){.g2,.g3{grid-template-columns:1fr}}
+
+/* TABLE */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.835rem;min-width:0}
+th{
+  padding:.6rem .9rem;text-align:right;font-weight:700;font-size:.7rem;
+  color:var(--text2);background:var(--surface2);border-bottom:1px solid var(--border);
+  text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;
+}
+td{padding:.7rem .9rem;border-bottom:1px solid var(--border);color:var(--text);font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--surface2)}
+
+/* BUTTONS */
+.btn{
+  display:inline-flex;align-items:center;gap:.35rem;padding:.48rem .95rem;
+  border-radius:var(--rs);border:none;cursor:pointer;font-size:.82rem;font-weight:700;
+  font-family:inherit;transition:all .15s;white-space:nowrap;
+}
+.btn-p{background:var(--primary);color:white}.btn-p:hover{background:var(--primary-dk)}
+.btn-s{background:var(--surface2);color:var(--text);border:1px solid var(--border)}.btn-s:hover{background:var(--border)}
+.btn-d{background:var(--red);color:white}
+.btn-g{background:transparent;color:var(--text2);border:1px solid var(--border)}.btn-g:hover{background:var(--surface2)}
+.btn-sm{padding:.25rem .6rem;font-size:.72rem;border-radius:6px}
+.btn-xs{padding:.15rem .45rem;font-size:.68rem;border-radius:5px}
+
+/* BADGES */
+.badge{display:inline-block;padding:.18rem .55rem;border-radius:99px;font-size:.68rem;font-weight:700;letter-spacing:.02em}
+.b-blue{background:rgba(37,99,235,.12);color:var(--blue)}
+.b-green{background:rgba(47,158,106,.12);color:var(--green)}
+.b-red{background:rgba(220,53,69,.12);color:var(--red)}
+.b-amber{background:rgba(217,119,6,.12);color:var(--amber)}
+.b-gray{background:var(--surface2);color:var(--text2)}
+.b-purple{background:rgba(124,58,237,.12);color:var(--purple)}
+
+/* PROGRESS */
+.prog{height:7px;background:var(--surface2);border-radius:99px;overflow:hidden;flex-shrink:0}
+.prog-fill{height:100%;border-radius:99px;transition:width .3s}
+
+/* FORM */
+.fg{display:flex;flex-direction:column;gap:.35rem;margin-bottom:.875rem}
+.fg label{font-size:.75rem;font-weight:700;color:var(--text2)}
+input,select,textarea{
+  padding:.475rem .7rem;border:1px solid var(--border);border-radius:var(--rs);
+  font-size:.835rem;font-family:inherit;color:var(--text);background:var(--bg);
+  direction:rtl;transition:border-color .15s;width:100%;
+}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(42,100,84,.1)}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+@media(max-width:500px){.form-grid{grid-template-columns:1fr}}
+.fc{grid-column:1/-1}
+
+/* MODAL */
+.moverlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;
+  display:flex;align-items:flex-start;justify-content:center;
+  padding:1.5rem 1rem;overflow-y:auto;
+}
+.moverlay[hidden]{display:none!important}
+.modal{
+  background:var(--surface);border-radius:var(--r);width:100%;max-width:640px;
+  box-shadow:var(--sh2);overflow:hidden;
+}
+.mhdr{
+  padding:1.1rem 1.4rem;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  background:var(--primary);color:white;
+}
+.mtitle{font-size:.95rem;font-weight:800}
+.mclose{
+  background:rgba(255,255,255,.15);border:none;color:white;width:26px;height:26px;
+  border-radius:50%;font-size:1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;
+}
+.mclose:hover{background:rgba(255,255,255,.25)}
+.mbody{padding:1.4rem;max-height:72vh;overflow-y:auto}
+.mfooter{padding:.875rem 1.4rem;border-top:1px solid var(--border);display:flex;gap:.625rem;justify-content:flex-end}
+
+/* BUDGET CARDS */
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:1rem;margin-bottom:1.25rem}
+.bcard{
+  background:var(--surface);border-radius:var(--r);box-shadow:var(--sh);
+  border:1px solid var(--border);overflow:hidden;
+}
+.bcard-hdr{
+  padding:.8rem 1rem;display:flex;align-items:center;gap:.7rem;
+  border-bottom:1px solid var(--border);
+}
+.bdot{width:11px;height:11px;border-radius:50%;flex-shrink:0}
+.bcard-name{font-weight:800;font-size:.875rem}
+.bcard-num{font-size:.65rem;color:var(--text3);direction:ltr}
+.bcard-body{padding:.9rem 1rem}
+.brow{display:flex;justify-content:space-between;margin-bottom:.3rem;font-size:.8rem}
+.brow-lbl{color:var(--text2)}
+.brow-val{font-weight:700;font-variant-numeric:tabular-nums}
+
+/* ALLOCATION BAR */
+.abar{height:9px;border-radius:99px;overflow:hidden;display:flex;margin-bottom:.35rem}
+
+/* LAB CARDS */
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:1rem;margin-bottom:1.25rem}
+.lcard{
+  background:var(--surface);border-radius:var(--r);box-shadow:var(--sh);
+  border:1px solid var(--border);padding:1rem;cursor:pointer;transition:box-shadow .15s;
+}
+.lcard:hover{box-shadow:var(--sh2)}
+.lcard-name{font-weight:800;margin-bottom:.5rem;font-size:.875rem}
+.lcard-bal{font-size:1.2rem;font-weight:900;font-variant-numeric:tabular-nums}
+.lcard-bal.pos{color:var(--green)}.lcard-bal.neg{color:var(--red)}.lcard-bal.zer{color:var(--text3)}
+.lcard-lbl{font-size:.7rem;color:var(--text3);margin-top:.15rem}
+
+/* HELPERS */
+.frow{display:flex;align-items:center;gap:.5rem}
+.fbetween{display:flex;align-items:center;justify-content:space-between}
+.fcol{display:flex;flex-direction:column;gap:.3rem}
+.tg{color:var(--green)}.tr{color:var(--red)}.ta{color:var(--amber)}
+.t2{color:var(--text2)}.t3{color:var(--text3)}
+.fw8{font-weight:800}.fw7{font-weight:700}.fw6{font-weight:600}
+.fs{font-size:.78rem}.fxs{font-size:.7rem}
+.tab{font-variant-numeric:tabular-nums}
+.mt4{margin-top:1rem}.mt3{margin-top:.75rem}.mt2{margin-top:.5rem}
+.divider{height:1px;background:var(--border);margin:.875rem 0}
+.empty{text-align:center;padding:2.5rem 1rem;color:var(--text3)}
+.shdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:.875rem}
+.stitle{font-size:1.05rem;font-weight:900}
+.chips{display:flex;flex-wrap:wrap;gap:.3rem}
+.chip{
+  display:inline-flex;align-items:center;gap:.25rem;padding:.15rem .5rem;
+  border-radius:99px;font-size:.68rem;font-weight:700;border:1px solid currentColor;
+}
+
+/* PAYMENT ROWS */
+.pay-row{display:grid;grid-template-columns:1fr 1fr 2fr auto;gap:.4rem;align-items:center;margin-bottom:.4rem}
+
+/* TOAST */
+.toast{
+  position:fixed;bottom:max(1.25rem,env(safe-area-inset-bottom,0px));left:50%;
+  transform:translateX(-50%);background:var(--primary-dk);color:white;
+  padding:.55rem 1.25rem;border-radius:99px;font-size:.82rem;font-weight:700;
+  z-index:500;box-shadow:var(--sh2);transition:opacity .25s;white-space:nowrap;
+}
+.toast[hidden]{display:none!important}
+
+/* CHART */
+.chwrap{position:relative;height:220px}
+.chwrap-tall{position:relative;height:280px}
+
+/* SECTION TABS */
+.stabs{display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:1rem}
+.stab{
+  padding:.55rem 1rem;font-size:.8rem;font-weight:700;cursor:pointer;
+  border-bottom:2px solid transparent;margin-bottom:-2px;color:var(--text2);transition:all .15s;
+}
+.stab.active{color:var(--primary);border-bottom-color:var(--primary)}
+
+/* DETAIL PANEL */
+.detail-panel{
+  background:var(--surface2);border-radius:var(--rs);padding:1rem;margin-top:.75rem;
+  border:1px solid var(--border);
+}
+
+/* YEARLY PLAN TABLE */
+.yp-table{border-collapse:collapse;font-size:.78rem;min-width:100%}
+.yp-table th{background:var(--surface2);padding:.3rem .5rem;white-space:nowrap;font-weight:600;border:1px solid var(--border);text-align:center}
+.yp-table td{padding:.25rem .35rem;border:1px solid var(--border);vertical-align:middle}
+.yp-table input[type=number]{width:85px;padding:.2rem .35rem;border:1px solid var(--border);border-radius:4px;background:var(--surface);color:var(--text);font-size:.78rem;text-align:left}
+.yp-table .yp-total{font-weight:700;text-align:left;min-width:80px}
+.cat-dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-left:4px;flex-shrink:0}
+/* CATEGORY BREAKDOWN BAR */
+.cbar{display:flex;height:18px;border-radius:6px;overflow:hidden;background:var(--surface2);margin:.4rem 0}
+.cbar-seg{height:100%;min-width:2px;transition:width .3s}
+/* MODE PILLS */
+.mode-pills{display:flex;border:1px solid var(--border);border-radius:99px;padding:2px;background:var(--surface2);gap:0;flex-shrink:0}
+.mode-pills .pb{border:none;border-radius:99px;background:transparent;color:var(--text2)}
+.mode-pills .pb.active{background:var(--primary);color:white}
+
+/* ARCHIVE */
+.b-archive{background:rgba(100,116,139,.12);color:var(--gray)}
+.archived-hdr{margin:1.5rem 0 .625rem;font-size:.8rem;font-weight:700;color:var(--text3);display:flex;align-items:center;gap:.5rem;padding-bottom:.5rem;border-bottom:1px solid var(--border)}
+
+/* LOGIN SCREEN */
+#login-screen{
+  position:fixed;inset:0;z-index:999;
+  background:var(--bg);
+  display:flex;align-items:center;justify-content:center;
+  padding:1rem;
+}
+.login-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+  padding:2.5rem 2rem;width:100%;max-width:380px;
+  box-shadow:var(--sh2);
+}
+.login-logo{font-size:2rem;text-align:center;margin-bottom:.5rem}
+.login-title{font-size:1.4rem;font-weight:800;text-align:center;color:var(--primary);margin-bottom:.25rem}
+.login-sub{font-size:.8rem;text-align:center;color:var(--text2);margin-bottom:1.75rem}
+.login-field{display:flex;flex-direction:column;gap:.3rem;margin-bottom:1rem}
+.login-field label{font-size:.78rem;font-weight:600;color:var(--text2)}
+.login-field input{padding:.65rem .75rem;border:1px solid var(--border);border-radius:var(--rs);background:var(--surface2);color:var(--text);font-family:inherit;font-size:.9rem}
+.login-field input:focus{outline:none;border-color:var(--primary)}
+.login-btn{width:100%;padding:.8rem;background:var(--primary);color:white;border:none;border-radius:var(--rs);font-family:inherit;font-size:1rem;font-weight:700;cursor:pointer;margin-top:.5rem}
+.login-btn:hover{background:var(--primary-dk)}
+.login-btn:disabled{opacity:.6;cursor:wait}
+.login-error{background:#fee2e2;color:#dc2626;border:1px solid #fca5a5;border-radius:var(--rs);padding:.6rem .75rem;font-size:.82rem;margin-top:.75rem;text-align:center}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .login-error{background:#3b0000;border-color:#7f1d1d;color:#fca5a5}}
+:root[data-theme="dark"] .login-error{background:#3b0000;border-color:#7f1d1d;color:#fca5a5}
+
+/* CONFLICT BANNER */
+#conflict-banner{
+  position:fixed;top:0;left:0;right:0;z-index:998;
+  background:#dc3545;color:white;text-align:center;
+  padding:.6rem 1rem;font-size:.82rem;font-weight:600;
+  display:flex;align-items:center;justify-content:center;gap:.75rem;
+}
+#conflict-banner button{background:white;color:#dc3545;border:none;border-radius:4px;padding:.25rem .6rem;font-size:.78rem;font-weight:700;cursor:pointer}
+
+/* USER INFO */
+.user-info{font-size:.65rem;color:rgba(255,255,255,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px;display:inline-block;vertical-align:middle}
+
+/* FIRST-USE MODAL */
+#first-use-overlay{
+  position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.45);
+  display:flex;align-items:center;justify-content:center;padding:1rem;
+}
+.first-use-card{background:var(--surface);border-radius:var(--r);padding:2rem;max-width:440px;width:100%;box-shadow:var(--sh2)}
+.first-use-title{font-size:1.2rem;font-weight:800;color:var(--primary);margin-bottom:.5rem}
+.first-use-sub{font-size:.85rem;color:var(--text2);margin-bottom:1.5rem;line-height:1.6}
+.first-use-btns{display:flex;flex-direction:column;gap:.75rem}
+.first-use-btns .btn{padding:.75rem;font-size:.9rem;text-align:center;border-radius:var(--rs)}
+</style>
+
+<!-- LOGIN SCREEN -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-logo">🌿</div>
+    <div class="login-title">תקציב מעבדה</div>
+    <div class="login-sub">ניהול תקציב — מרכז וולקאני</div>
+    <form onsubmit="handleLogin(event)">
+      <div class="login-field">
+        <label>כתובת אימייל</label>
+        <input type="email" id="login-email" dir="ltr" placeholder="you@example.com" autocomplete="email" required>
+      </div>
+      <div class="login-field">
+        <label>סיסמה</label>
+        <input type="password" id="login-password" placeholder="••••••••" autocomplete="current-password" required>
+      </div>
+      <button type="submit" class="login-btn" id="login-btn">כניסה</button>
+      <div class="login-error" id="login-error" hidden></div>
+    </form>
+  </div>
+</div>
+
+<!-- CONFLICT BANNER (version conflict between sessions) -->
+<div id="conflict-banner" hidden>
+  ⚠️ גרסה חדשה יותר נשמרה ממכשיר אחר — השינויים הנוכחיים לא נשמרו
+  <button onclick="resolveConflict('reload')">טען גרסה חדשה</button>
+  <button onclick="resolveConflict('force')">שמור גרסה זו בכל זאת</button>
+</div>
+
+<!-- FIRST-USE OVERLAY -->
+<div id="first-use-overlay" hidden>
+  <div class="first-use-card">
+    <div class="first-use-title">ברוכים הבאים! 🌿</div>
+    <div class="first-use-sub">לא נמצאו נתונים שמורים. בחרו כיצד להתחיל:</div>
+    <div class="first-use-btns">
+      <button class="btn" style="background:var(--primary);color:white" onclick="loadExampleData(true)">📋 טען נתונים לדוגמה<br><small style="font-weight:400;opacity:.8">תקציבים, עובדים והוצאות פיקטיביות לדוגמה</small></button>
+      <button class="btn btn-g" onclick="startEmpty(true)">🗒️ התחל ריק<br><small style="font-weight:400;opacity:.7">ממשק נקי — הוסף את הנתונים שלך</small></button>
+    </div>
+  </div>
+</div>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-inner">
+    <div class="nav-brand">תקציב מעבדה<small>Volcani Center</small></div>
+    <div class="nav-tabs">
+      <div class="nav-tab active" data-view="dashboard" onclick="showView('dashboard')">🏠 לוח בקרה</div>
+      <div class="nav-tab" data-view="budgets" onclick="showView('budgets')">📊 תקציבים</div>
+      <div class="nav-tab" data-view="personnel" onclick="showView('personnel')">👥 כוח אדם</div>
+      <div class="nav-tab" data-view="expenses" onclick="showView('expenses')">🔬 הוצאות</div>
+      <div class="nav-tab" data-view="interlab" onclick="showView('interlab')">🤝 בין מעבדות</div>
+      <div class="nav-tab" data-view="settings" onclick="showView('settings')">⚙️ הגדרות</div>
+    </div>
+    <div class="nav-right">
+      <button class="btn btn-sm" id="nav-back-btn" style="background:rgba(255,255,255,.15);color:white;border:1px solid rgba(255,255,255,.3);font-size:.8rem;padding:.2rem .5rem;opacity:.5;cursor:default" onclick="navBack()" title="חזור">◀</button>
+      <button class="btn btn-sm" id="nav-fwd-btn" style="background:rgba(255,255,255,.15);color:white;border:1px solid rgba(255,255,255,.3);font-size:.8rem;padding:.2rem .5rem;margin-right:.3rem;opacity:.5;cursor:default" onclick="navForward()" title="קדימה">▶</button>
+      <button class="btn btn-sm" style="background:rgba(255,255,255,.15);color:white;border:1px solid rgba(255,255,255,.3);font-size:.7rem;margin-right:.5rem" onclick="openExportModal()">📤 ייצוא/ייבוא</button>
+      <span id="sync-status" style="color:rgba(255,255,255,.65);font-size:.62rem;cursor:help;white-space:nowrap;margin-right:.2rem" title="מצב סנכרון">☁️ מסונכרן</span>
+      <span class="user-info" id="user-email-display" title="משתמש מחובר"></span>
+      <button onclick="handleLogout()" title="התנתק" style="background:rgba(255,255,255,.12);border:none;color:rgba(255,255,255,.75);font-size:.6rem;padding:.15rem .5rem;border-radius:4px;cursor:pointer;white-space:nowrap;margin-right:.25rem">יציאה</button>
+    </div>
+  </div>
+</nav>
+
+<!-- PERIOD BAR -->
+<div class="period-bar">
+  <div class="period-inner">
+    <span class="period-lbl">📅</span>
+    <div class="mode-pills">
+      <button class="pb active" id="mode-asof" onclick="setFilterMode('asof')">עד תאריך</button>
+      <button class="pb" id="mode-range" onclick="setFilterMode('range')">טווח</button>
+    </div>
+    <!-- asof controls -->
+    <div id="asof-ctrls" class="period-btns">
+      <button class="pb" onclick="setPeriod('2024-12-31')">2024</button>
+      <button class="pb" onclick="setPeriod('2025-12-31')">2025</button>
+      <button class="pb" onclick="setPeriod('2026-12-31')">2026</button>
+      <button class="pb active" onclick="setPeriod('2027-12-31')">2027</button>
+      <button class="pb" onclick="setPeriod('2028-12-31')">2028</button>
+      <button class="pb" onclick="setPeriod('today')">היום</button>
+    </div>
+    <div id="asof-custom" class="period-custom">
+      <label>עד:</label>
+      <input type="date" id="custom-date" onchange="setCustomDate(this.value)">
+    </div>
+    <!-- range controls -->
+    <div id="range-ctrls" class="period-btns" style="display:none">
+      <button class="pb" onclick="setRange('2025-01-01','2025-12-31')">2025</button>
+      <button class="pb" onclick="setRange('2026-01-01','2026-12-31')">2026</button>
+      <button class="pb" onclick="setRange('2027-01-01','2027-12-31')">2027</button>
+      <button class="pb" onclick="setRange('2025-01-01','2026-12-31')">25–26</button>
+      <button class="pb active" onclick="setRange('2026-01-01','2027-12-31')">26–27</button>
+      <button class="pb" onclick="setRange('2027-01-01','2028-12-31')">27–28</button>
+    </div>
+    <div id="range-custom" class="period-custom" style="display:none">
+      <label>מ:</label>
+      <input type="date" id="range-from-input" onchange="setRangeCustom()">
+      <label>עד:</label>
+      <input type="date" id="range-to-input" onchange="setRangeCustom()">
+    </div>
+    <span class="period-asof" id="asof-display"></span>
+  </div>
+</div>
+
+<!-- MAIN -->
+<main class="main">
+
+<!-- DASHBOARD -->
+<div class="view active" id="view-dashboard">
+  <div class="stats" id="dash-stats"></div>
+  <div class="g2 mb5">
+    <div class="card">
+      <div class="card-hdr"><span class="card-title">📈 הכנסות מול הוצאות שנתי</span></div>
+      <div class="card-body"><div class="chwrap-tall"><canvas id="ch-annual"></canvas></div></div>
+    </div>
+    <div class="card">
+      <div class="card-hdr"><span class="card-title">🥧 חלוקת תקציב לפי מקור</span></div>
+      <div class="card-body"><div class="chwrap"><canvas id="ch-donut"></canvas></div>
+        <div id="donut-legend" style="margin-top:.75rem;display:flex;flex-wrap:wrap;gap:.4rem;justify-content:center"></div>
+      </div>
+    </div>
+  </div>
+  <div class="shdr"><div class="stitle">📋 מצב כל תקציב <span class="t3 fs" id="dash-asof-lbl"></span></div></div>
+  <div class="bgrid" id="dash-budget-cards"></div>
+</div>
+
+<!-- BUDGETS -->
+<div class="view" id="view-budgets">
+  <div class="shdr">
+    <div><div class="stitle">📊 ניהול תקציבים</div><div class="t3 fxs mt2">הגדר תקציבים, פעימות תשלום וחלוקה</div></div>
+    <button class="btn btn-p" onclick="openBudgetModal()">+ הוסף תקציב</button>
+  </div>
+  <div class="card mb5">
+    <div class="tw"><table id="budgets-table">
+      <thead><tr>
+        <th>שם תקציב</th><th>מספר</th><th>סה"כ מתוכנן</th>
+        <th>התקבל (עד תאריך)</th><th>מחויב (עד תאריך)</th>
+        <th>יתרה</th><th>תאריכים</th><th>פעולות</th>
+      </tr></thead>
+      <tbody id="budgets-tbody"></tbody>
+    </table></div>
+  </div>
+  <div id="archived-budgets-area"></div>
+  <div id="budget-detail-area"></div>
+</div>
+
+<!-- PERSONNEL -->
+<div class="view" id="view-personnel">
+  <div class="shdr">
+    <div><div class="stitle">👥 ניהול כוח אדם</div><div class="t3 fxs mt2">עובדים, סטודנטים ומחקרנים וחלוקה בין תקציבים</div></div>
+    <button class="btn btn-p" onclick="openEmpModal()">+ הוסף עובד</button>
+  </div>
+  <div class="card mb5">
+    <div class="card-hdr">
+      <span class="card-title">חלוקת עלות כוח אדם לפי תקציב <span class="t3 fs" id="pers-asof-lbl"></span></span>
+    </div>
+    <div class="card-body"><div id="pers-summary"></div></div>
+  </div>
+  <div class="card">
+    <div class="tw"><table>
+      <thead><tr>
+        <th>שם</th><th>סוג</th><th>שכר חודשי ₪</th>
+        <th>מחויב מתקציבים (עד תאריך)</th><th>מקורות מימון</th><th>סטטוס</th><th>פעולות</th>
+      </tr></thead>
+      <tbody id="pers-tbody"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- EXPENSES -->
+<div class="view" id="view-expenses">
+  <div class="shdr">
+    <div><div class="stitle">🔬 הוצאות ציוד ושונות</div><div class="t3 fxs mt2">מעקב הוצאות ציוד קבוע, משתנה ואחרים</div></div>
+    <button class="btn btn-p" onclick="openExpModal()">+ הוסף הוצאה</button>
+  </div>
+  <div class="g3 mb5" id="exp-summary"></div>
+  <div class="card">
+    <div class="card-hdr">
+      <span class="card-title">רשימת הוצאות <span class="t3 fs" id="exp-asof-lbl"></span></span>
+      <div class="frow" style="gap:.5rem">
+        <select id="exp-filter-budget" style="width:auto;font-size:.75rem" onchange="renderExpenses()">
+          <option value="">כל התקציבים</option>
+        </select>
+        <select id="exp-filter-cat" style="width:auto;font-size:.75rem" onchange="renderExpenses()">
+          <option value="">כל הקטגוריות</option>
+          <option value="equipment_fixed">ציוד קבוע</option>
+          <option value="equipment_variable">ציוד משתנה</option>
+          <option value="field">שדה</option>
+          <option value="personnel">כוח אדם</option>
+          <option value="other">אחר</option>
+        </select>
+      </div>
+    </div>
+    <div class="tw"><table>
+      <thead><tr><th>תאריך</th><th>תיאור</th><th>סכום ₪</th><th>תקציב</th><th>קטגוריה</th><th>פעולות</th></tr></thead>
+      <tbody id="exp-tbody"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- SETTINGS -->
+<div class="view" id="view-settings">
+  <div class="shdr">
+    <div><div class="stitle">⚙️ הגדרות</div><div class="t3 fxs mt2">קטגוריות הוצאות, שם מעבדה, שערי מטבע</div></div>
+  </div>
+  <div class="g2" style="align-items:start">
+    <div class="card mb5">
+      <div class="card-hdr"><span class="card-title">🔧 כללי</span></div>
+      <div class="card-body">
+        <div class="fg mb4"><label>שם המעבדה</label><input id="s-lab-name" oninput="saveSettingsNow()"></div>
+        <div class="fg"><label>שער דולר ברירת מחדל (₪)</label><input type="number" id="s-dollar-rate" step="0.01" oninput="saveSettingsNow()"></div>
+      </div>
+    </div>
+    <div class="card mb5">
+      <div class="card-hdr">
+        <span class="card-title">🏷️ קטגוריות הוצאות</span>
+        <button class="btn btn-p btn-sm" onclick="openCatModal()">+ הוסף</button>
+      </div>
+      <div class="card-body">
+        <div class="fxs t3 mb4">קטגוריות אלה יופיעו בטופס ההוצאות ובתכנון השנתי. כוח אדם מנוהל בנפרד.</div>
+        <div id="cat-list"></div>
+      </div>
+    </div>
+    <div class="card mb5" style="grid-column:1/-1">
+      <div class="card-hdr"><span class="card-title">🗂️ נתוני דוגמה / איפוס</span></div>
+      <div class="card-body">
+        <div class="fxs t3 mb4">טעינת נתוני דוגמה או ניקוי כל הנתונים — שתי הפעולות דורשות אישור ומוחקות את הנתונים הנוכחיים.</div>
+        <div style="display:flex;gap:.75rem;flex-wrap:wrap">
+          <button class="btn btn-s" onclick="loadExampleData(false)">📋 טען נתונים לדוגמה</button>
+          <button class="btn" style="background:var(--danger,#e53e3e);color:white;border:none" onclick="startEmpty(false)">🗒️ נקה הכל — התחל ריק</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- INTERLAB -->
+<div class="view" id="view-interlab">
+  <div class="shdr">
+    <div><div class="stitle">🤝 חשבונות בין מעבדות</div><div class="t3 fxs mt2">מעקב חובות הדדיים עם מעבדות אחרות</div></div>
+    <button class="btn btn-p" onclick="openLabModal()">+ הוסף מעבדה</button>
+  </div>
+  <div class="lgrid" id="lab-cards"></div>
+  <div id="lab-detail"></div>
+</div>
+
+</main>
+
+<!-- ===== MODALS ===== -->
+
+<!-- Budget Modal -->
+<div class="moverlay" id="modal-budget" hidden>
+  <div class="modal">
+    <div class="mhdr"><span class="mtitle" id="modal-budget-title">הוסף תקציב</span><button class="mclose" onclick="closeModal('modal-budget')">✕</button></div>
+    <div class="mbody">
+      <input type="hidden" id="b-id">
+      <div class="form-grid">
+        <div class="fg"><label>שם תקציב *</label><input id="b-name" placeholder="ISF, BARD, מדען..."></div>
+        <div class="fg"><label>מספר תקציב</label><input id="b-number" placeholder="261-2060" style="direction:ltr"></div>
+        <div class="fg"><label>מטבע</label>
+          <select id="b-currency">
+            <option value="ILS">שקל (₪)</option>
+            <option value="USD">דולר ($) - ממיר לשקלים</option>
+          </select>
+        </div>
+        <div class="fg" id="b-rate-wrap" style="display:none"><label>שער דולר</label><input type="number" id="b-rate" value="3.65" step="0.01"></div>
+        <div class="fg"><label>סה"כ תקציב ₪</label><input type="number" id="b-total" placeholder="1000000"></div>
+        <div class="fg"><label>צבע</label><input type="color" id="b-color" value="#2a6454" style="height:38px;padding:.2rem"></div>
+        <div class="fg"><label>תאריך התחלה</label><input type="date" id="b-start"></div>
+        <div class="fg"><label>תאריך סיום</label><input type="date" id="b-end"></div>
+        <div class="fg fc"><label>הערות</label><textarea id="b-notes" rows="2" placeholder="תיאור קצר של התקציב..."></textarea></div>
+      </div>
+      <div class="divider"></div>
+      <div class="fbetween mb4">
+        <span class="fw7 fs">📅 תכנון שנתי לפי קטגוריה</span>
+        <button class="btn btn-g btn-sm" type="button" onclick="addYearPlanRow()">+ הוסף שנה</button>
+      </div>
+      <div class="fxs t3 mb4">הזן סכומים מתוכננים (₪) לכל שנה ולכל קטגוריה. כוח אדם נלקח מהקצאות העובדים.</div>
+      <div id="year-plan-container" style="overflow-x:auto;margin-bottom:.5rem"></div>
+      <div class="divider"></div>
+      <div class="fbetween mb4">
+        <span class="fw7 fs">פעימות תשלום</span>
+        <button class="btn btn-g btn-sm" onclick="addPaymentRow()">+ הוסף פעימה</button>
+      </div>
+      <div id="payment-rows"></div>
+    </div>
+    <div class="mfooter">
+      <button class="btn btn-s" onclick="closeModal('modal-budget')">ביטול</button>
+      <button class="btn btn-d btn-sm" id="b-delete-btn" onclick="deleteBudget()" style="display:none">מחק</button>
+      <button class="btn btn-p" onclick="saveBudget()">שמור תקציב</button>
+    </div>
+  </div>
+</div>
+
+<!-- Employee Modal -->
+<div class="moverlay" id="modal-emp" hidden>
+  <div class="modal">
+    <div class="mhdr"><span class="mtitle" id="modal-emp-title">הוסף עובד</span><button class="mclose" onclick="closeModal('modal-emp')">✕</button></div>
+    <div class="mbody">
+      <input type="hidden" id="e-id">
+      <div class="form-grid">
+        <div class="fg"><label>שם *</label><input id="e-name" placeholder="שם העובד"></div>
+        <div class="fg"><label>סוג</label>
+          <select id="e-type">
+            <option value="student">סטודנט/ית</option>
+            <option value="researcher">חוקר/ת</option>
+            <option value="employee">עובד/ת</option>
+          </select>
+        </div>
+        <div class="fg"><label>שכר/מלגה חודשי ₪</label><input type="number" id="e-monthly" placeholder="8000"></div>
+        <div class="fg"><label>סטטוס</label>
+          <select id="e-active">
+            <option value="true">פעיל</option>
+            <option value="false">לא פעיל</option>
+          </select>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="fbetween mb4">
+        <span class="fw7 fs">הקצאות מתקציבים</span>
+        <button class="btn btn-g btn-sm" onclick="addAllocRow()">+ הוסף הקצאה</button>
+      </div>
+      <div id="alloc-rows"></div>
+    </div>
+    <div class="mfooter">
+      <button class="btn btn-s" onclick="closeModal('modal-emp')">ביטול</button>
+      <button class="btn btn-d btn-sm" id="e-delete-btn" onclick="deleteEmp()" style="display:none">מחק</button>
+      <button class="btn btn-p" onclick="saveEmp()">שמור</button>
+    </div>
+  </div>
+</div>
+
+<!-- Expense Modal -->
+<div class="moverlay" id="modal-exp" hidden>
+  <div class="modal" style="max-width:480px">
+    <div class="mhdr"><span class="mtitle" id="modal-exp-title">הוסף הוצאה</span><button class="mclose" onclick="closeModal('modal-exp')">✕</button></div>
+    <div class="mbody">
+      <input type="hidden" id="ex-id">
+      <div class="fg"><label>תאריך *</label><input type="date" id="ex-date"></div>
+      <div class="fg"><label>תיאור *</label><input id="ex-desc" placeholder="תיאור ההוצאה"></div>
+      <div class="fg"><label>סכום ₪ *</label><input type="number" id="ex-amount" placeholder="10000"></div>
+      <div class="fg"><label>תקציב *</label><select id="ex-budget"><option value="">-- בחר תקציב --</option></select></div>
+      <div class="fg"><label>קטגוריה</label>
+        <select id="ex-cat"></select>
+      </div>
+    </div>
+    <div class="mfooter">
+      <button class="btn btn-s" onclick="closeModal('modal-exp')">ביטול</button>
+      <button class="btn btn-d btn-sm" id="ex-delete-btn" onclick="deleteExp()" style="display:none">מחק</button>
+      <button class="btn btn-p" onclick="saveExp()">שמור</button>
+    </div>
+  </div>
+</div>
+
+<!-- Lab Modal -->
+<div class="moverlay" id="modal-lab" hidden>
+  <div class="modal" style="max-width:480px">
+    <div class="mhdr"><span class="mtitle" id="modal-lab-title">הוסף מעבדה</span><button class="mclose" onclick="closeModal('modal-lab')">✕</button></div>
+    <div class="mbody">
+      <input type="hidden" id="lab-id">
+      <div class="fg"><label>שם המעבדה/חוקר *</label><input id="lab-name" placeholder="שם החוקר או המעבדה"></div>
+    </div>
+    <div class="mfooter">
+      <button class="btn btn-s" onclick="closeModal('modal-lab')">ביטול</button>
+      <button class="btn btn-d btn-sm" id="lab-delete-btn" onclick="deleteLab()" style="display:none">מחק</button>
+      <button class="btn btn-p" onclick="saveLab()">שמור</button>
+    </div>
+  </div>
+</div>
+
+<!-- Debt Modal -->
+<div class="moverlay" id="modal-debt" hidden>
+  <div class="modal" style="max-width:480px">
+    <div class="mhdr"><span class="mtitle" id="modal-debt-title">הוסף רשומת חוב</span><button class="mclose" onclick="closeModal('modal-debt')">✕</button></div>
+    <div class="mbody">
+      <input type="hidden" id="debt-lab-id">
+      <input type="hidden" id="debt-dir">
+      <input type="hidden" id="debt-id">
+      <div class="fg"><label>תיאור *</label><input id="debt-desc" placeholder="תיאור השירות/החומר"></div>
+      <div class="fg"><label>תאריך</label><input type="date" id="debt-date"></div>
+      <div class="fg"><label>סכום ₪ *</label><input type="number" id="debt-amount" placeholder="1000"></div>
+    </div>
+    <div class="mfooter">
+      <button class="btn btn-s" onclick="closeModal('modal-debt')">ביטול</button>
+      <button class="btn btn-d btn-sm" id="debt-delete-btn" onclick="deleteDebt()" style="display:none">מחק</button>
+      <button class="btn btn-p" onclick="saveDebt()">שמור</button>
+    </div>
+  </div>
+</div>
+
+<!-- Category Modal -->
+<div class="moverlay" id="modal-cat" hidden>
+  <div class="modal" style="max-width:380px">
+    <div class="mhdr"><span class="mtitle" id="modal-cat-title">קטגוריית הוצאה</span><button class="mclose" onclick="closeModal('modal-cat')">✕</button></div>
+    <div class="mbody">
+      <input type="hidden" id="cat-modal-id">
+      <div class="fg mb4"><label>שם קטגוריה *</label><input id="cat-modal-label" placeholder="לדוגמא: כנסים, חומרים..."></div>
+      <div class="fg"><label>צבע</label><input type="color" id="cat-modal-color" value="#2563eb" style="height:38px;padding:.2rem;width:100%"></div>
+    </div>
+    <div class="mfooter">
+      <button class="btn btn-s" onclick="closeModal('modal-cat')">ביטול</button>
+      <button class="btn btn-p" onclick="saveCat()">שמור</button>
+    </div>
+  </div>
+</div>
+
+<!-- Export/Import Modal -->
+<div class="moverlay" id="modal-export" hidden>
+  <div class="modal" style="max-width:580px">
+    <div class="mhdr"><span class="mtitle">📤 ייצוא / ייבוא נתונים</span><button class="mclose" onclick="closeModal('modal-export')">✕</button></div>
+    <div class="mbody">
+      <div class="stabs">
+        <div class="stab active" onclick="switchExportTab('export',this)">ייצוא</div>
+        <div class="stab" onclick="switchExportTab('import',this)">ייבוא</div>
+        <div class="stab" onclick="switchExportTab('report',this)">דוח טקסט</div>
+        <div class="stab" onclick="switchExportTab('html',this)">💾 שמור כ-HTML</div>
+      </div>
+      <!-- Export tab -->
+      <div id="etab-export">
+        <div class="fxs t3 mb4">העתק את הנתונים לשמירת גיבוי. ניתן להדביק בחזרה בכרטיסיית "ייבוא".</div>
+        <div class="frow mb4" style="gap:.5rem">
+          <button class="btn btn-p btn-sm" onclick="copyExportData()">📋 העתק לזיכרון</button>
+          <span class="fxs t3" id="copy-confirm" style="opacity:0;transition:opacity .3s">✓ הועתק!</span>
+        </div>
+        <textarea id="export-data" rows="12" style="font-family:monospace;font-size:.72rem;direction:ltr;resize:vertical" readonly></textarea>
+      </div>
+      <!-- Import tab -->
+      <div id="etab-import" style="display:none">
+        <div class="fxs t3 mb4">הדבק נתוני JSON שייצאת בעבר כדי לשחזר את המצב.</div>
+        <textarea id="import-data" rows="12" placeholder='הדבק JSON כאן...' style="font-family:monospace;font-size:.72rem;direction:ltr;resize:vertical"></textarea>
+        <div class="frow mt3" style="gap:.5rem">
+          <button class="btn btn-p" onclick="doImport()">✅ ייבא נתונים</button>
+          <span class="fxs t3">פעולה זו תחליף את כל הנתונים הקיימים</span>
+        </div>
+      </div>
+      <!-- Report tab -->
+      <div id="etab-report" style="display:none">
+        <div class="frow mb4" style="gap:.5rem">
+          <button class="btn btn-p btn-sm" onclick="copyReport()">📋 העתק דוח</button>
+          <span class="fxs t3" id="copy-report-confirm" style="opacity:0;transition:opacity .3s">✓ הועתק!</span>
+        </div>
+        <textarea id="report-data" rows="16" style="font-size:.78rem;resize:vertical" readonly></textarea>
+      </div>
+      <!-- Save as HTML tab -->
+      <div id="etab-html" style="display:none">
+        <!-- shown in artifact viewer (claude.ai) -->
+        <div id="html-tip-artifact" class="fxs t3 mb4" style="background:var(--primary-lt);border-radius:var(--rs);padding:.5rem .75rem;line-height:1.6">
+          📌 <b>שלב ראשון:</b> לחץ "📋 העתק HTML" ← פתח Notepad ← הדבק ← שמור כ-<code style="background:var(--surface2);padding:1px 4px;border-radius:4px">lab_budget.html</code> במחשב שלך.<br>
+          לאחר מכן פתח את הקובץ המקומי בדפדפן — כפתור "💾 שמור קובץ" יעבוד ישירות.
+        </div>
+        <!-- shown when running from local file -->
+        <div id="html-tip-local" class="fxs t3 mb4" style="display:none;background:#d1fae5;border-radius:var(--rs);padding:.5rem .75rem;color:#065f46;line-height:1.6">
+          ✅ <b>אתה עובד מקובץ מקומי!</b> לחץ "💾 שמור קובץ" לעדכן את הקובץ הנוכחי, או "💾 שמור עותק" ליצור קובץ חדש עם תאריך.
+        </div>
+        <div class="frow mb4" style="gap:.5rem;flex-wrap:wrap;align-items:center">
+          <button class="btn btn-p btn-sm" onclick="generateAndCopyHTML()">📋 העתק HTML</button>
+          <button class="btn btn-s btn-sm" onclick="saveHTMLFile(false)">💾 שמור קובץ</button>
+          <button class="btn btn-s btn-sm" onclick="saveHTMLFile(true)">💾 שמור עותק</button>
+          <span class="fxs t3" id="copy-html-confirm" style="opacity:0;transition:opacity .3s">✓ הועתק! הדבק ב-Notepad ושמור כ-.html</span>
+          <span class="fxs t3" id="html-generating" style="display:none">⏳ מכין...</span>
+        </div>
+        <textarea id="html-data" rows="12" style="font-family:monospace;font-size:.65rem;direction:ltr;resize:vertical" readonly placeholder="לחץ אחד הכפתורים למעלה — הקוד יופיע כאן"></textarea>
+      </div>
+    </div>
+    <div class="mfooter">
+      <button class="btn btn-s" onclick="closeModal('modal-export')">סגור</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script>
+// ─── DEFAULT DATA (from Excel files) ───────────────────────────────────────
+//@@BUDGET_DATA_START@@
+// DEFAULT: empty state — real data lives in Supabase, not in source files.
+// Settings-only defaults (no budgets, employees, expenses, or personal data).
+const DEFAULT_SETTINGS = {
+  dollarRate: 3.65,
+  labName: 'מעבדה',
+  expenseCategories: [
+    {id:'equipment',label:'ציוד',color:'#d97706'},
+    {id:'overhead',label:'תקורה',color:'#7c3aed'},
+    {id:'fixed_assets',label:'ציוד קבוע',color:'#2563eb'},
+    {id:'travel',label:'נסיעות',color:'#059669'},
+    {id:'field',label:'שדה',color:'#dc2626'},
+    {id:'other',label:'אחר',color:'#64748b'}
+  ]
+};
+//@@BUDGET_DATA_END@@
+
+// ─── EXAMPLE DATA (fictional, Hebrew) ────────────────────────────────────────
+const EXAMPLE_DATA = {
+  settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+  budgets: [
+    {id:'b1',name:'קרן מחקר לאומית',source:'ISF',totalAmount:450000,currency:'ILS',startDate:'2025-01-01',endDate:'2027-12-31',status:'active',allocations:{},yearlyPlan:[],notes:'מענק דו-שנתי לחקר אקולוגיה'},
+    {id:'b2',name:'תכנית הורייזון אירופה',source:'EU Horizon',totalAmount:180000,currency:'USD',startDate:'2024-06-01',endDate:'2026-05-31',status:'active',allocations:{},yearlyPlan:[],notes:'פרויקט שיתוף פעולה אירופאי'},
+    {id:'b3',name:'קרן ישראל-ארה"ב BARD',source:'BARD',totalAmount:95000,currency:'USD',startDate:'2023-01-01',endDate:'2024-12-31',status:'archived',allocations:{},yearlyPlan:[],notes:'פרויקט שהסתיים בהצלחה'}
+  ],
+  employees: [
+    {id:'e1',name:'ד"ר שרה לוי',role:'postdoc',salaryMonthly:12500,budgetAllocations:[{budgetId:'b1',percent:60},{budgetId:'b2',percent:40}],startDate:'2025-02-01',endDate:'2026-12-31',notes:'פוסט-דוקטורנטית — מומחית ביולוגיה מולקולרית'},
+    {id:'e2',name:'אבי כהן',role:'student_phd',salaryMonthly:6000,budgetAllocations:[{budgetId:'b1',percent:100}],startDate:'2024-10-01',endDate:'2028-09-30',notes:'דוקטורנט שנה ב'},
+    {id:'e3',name:'מיה שמש',role:'student_msc',salaryMonthly:4200,budgetAllocations:[{budgetId:'b2',percent:100}],startDate:'2025-03-01',endDate:'2026-09-30',notes:'תלמידת מוסמך — גנטיקה'}
+  ],
+  expenses: [
+    {id:'x1',budgetId:'b1',category:'equipment',amountILS:18500,date:'2025-03-15',description:'מיקרוסקופ פלואורסצנטי',vendor:'אופטיקה מדעית בע"מ',receipt:'INV-2025-081'},
+    {id:'x2',budgetId:'b2',category:'travel',amountILS:7200,date:'2025-04-10',description:'כנס בינלאומי בברלין',vendor:'',receipt:''},
+    {id:'x3',budgetId:'b1',category:'overhead',amountILS:22000,date:'2025-01-31',description:'תקורה רבעון ראשון',vendor:'וולקני',receipt:'OVH-Q1-2025'}
+  ],
+  interLab: [
+    {id:'i1',labName:'מעבדת ביוכימיה (ד"ר רוזן)',balance:-3500,notes:'שימוש משותף בציוד ריצוף',history:[{date:'2025-02-20',amount:-3500,desc:'ניתוח ריצוף DNA'}]},
+    {id:'i2',labName:'מעבדת גנטיקה (פרופ\' גולן)',balance:1200,notes:'חיסכון בקנייה משותפת',history:[{date:'2025-01-15',amount:1200,desc:'הזמנה משותפת כימיקלים'}]}
+  ]
+};
+
+// ─── STATE ───────────────────────────────────────────────────────────────────
+let S = {};
+let asOfDate = new Date('2027-12-31');
+let fromDate = null;
+let filterMode = 'asof'; // 'asof' | 'range'
+let activeLab = null;
+let chartAnnual = null, chartDonut = null;
+
+// ─── SUPABASE ─────────────────────────────────────────────────────────────────
+// Replace the two placeholder values below with your real Supabase project details.
+// SAFE to include in browser code: the anon key is public-facing by design.
+// RLS (Row Level Security) ensures each user can only access their own data.
+const SUPABASE_URL      = 'https://xlcjpkafbpnbyazatsnd.supabase.co/rest/v1/';
+const SUPABASE_ANON_KEY = 'sb_publishable_9O8lfkrlGipx2yXfCOunOA_h2WWJbyz';
+const _sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let _currentUser  = null;
+let _dbVersion    = 0;
+let _saveTimer    = null;
+let _saving       = false;
+let _saveQueued   = false;
+let _conflictData = null;
+
+function showLoginScreen(){ document.getElementById('login-screen').style.display='flex'; }
+function hideLoginScreen(){ document.getElementById('login-screen').style.display='none'; }
+
+async function handleLogin(e){
+  e.preventDefault();
+  const email    = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value;
+  const btn      = document.getElementById('login-btn');
+  const errEl    = document.getElementById('login-error');
+  btn.disabled=true; btn.textContent='מתחבר...'; errEl.hidden=true;
+  const {error}=await _sb.auth.signInWithPassword({email,password});
+  if(error){
+    errEl.textContent = error.message==='Invalid login credentials'
+      ? 'אימייל או סיסמה שגויים' : 'שגיאה: '+error.message;
+    errEl.hidden=false; btn.disabled=false; btn.textContent='כניסה';
+  }
+}
+
+async function handleLogout(){
+  if(!confirm('להתנתק?')) return;
+  await _sb.auth.signOut();
+  showLoginScreen();
+  _currentUser=null; _dbVersion=0;
+}
+
+function _makeEmptyState(){
+  return {budgets:[],employees:[],expenses:[],interLab:[],
+    settings:JSON.parse(JSON.stringify(DEFAULT_SETTINGS))};
+}
+
+function _migrate(obj){
+  if(!obj.settings) obj.settings={};
+  if(!obj.settings.expenseCategories)
+    obj.settings.expenseCategories=JSON.parse(JSON.stringify(DEFAULT_SETTINGS.expenseCategories));
+  if(!obj.settings.dollarRate) obj.settings.dollarRate=DEFAULT_SETTINGS.dollarRate;
+  if(!obj.settings.labName)    obj.settings.labName=DEFAULT_SETTINGS.labName;
+  if(!Array.isArray(obj.budgets))   obj.budgets=[];
+  if(!Array.isArray(obj.employees)) obj.employees=[];
+  if(!Array.isArray(obj.expenses))  obj.expenses=[];
+  if(!Array.isArray(obj.interLab))  obj.interLab=[];
+  obj.budgets.forEach(b=>{ if(!b.yearlyPlan) b.yearlyPlan=[]; });
+}
+
+function _localSave(){
+  try{ localStorage.setItem('lab_budget_v2',JSON.stringify(S)); }catch(e){}
+}
+
+function updateSyncStatus(status){
+  const el=document.getElementById('sync-status');
+  if(!el) return;
+  const map={
+    synced  :['☁️','מסונכרן'],
+    saving  :['⏳','שומר...'],
+    error   :['⚠️','שגיאה'],
+    conflict:['🔴','קונפליקט'],
+    pending :['💭','ממתין']
+  };
+  const [icon,label]=map[status]||['💾','מקומי'];
+  el.textContent=icon+' '+label;
+  el.style.opacity=(status==='saving'||status==='pending')?'0.6':'1';
+}
+
+async function loadFromDB(){
+  updateSyncStatus('saving');
+  try{
+    const {data,error}=await _sb
+      .from('lab_state')
+      .select('state_data,version')
+      .eq('user_id',_currentUser.id)
+      .maybeSingle();
+    if(error) throw error;
+    if(!data){
+      // First login — no saved state yet
+      S=_makeEmptyState(); _dbVersion=0;
+      _localSave();
+      document.getElementById('first-use-overlay').hidden=false;
+      render();
+    } else {
+      S=data.state_data; _dbVersion=data.version;
+      _migrate(S); _localSave();
+      document.getElementById('first-use-overlay').hidden=true;
+      render();
+    }
+    updateSyncStatus('synced');
+  }catch(e){
+    console.error('loadFromDB',e);
+    // Fall back to localStorage cache when DB is unreachable
+    const cached=localStorage.getItem('lab_budget_v2');
+    if(cached){
+      try{ S=JSON.parse(cached); _dbVersion=0; _migrate(S); render(); }catch(e2){}
+    } else {
+      S=_makeEmptyState();
+      document.getElementById('first-use-overlay').hidden=false;
+      render();
+    }
+    updateSyncStatus('error');
+    toast('⚠️ שגיאת טעינה — נטענו נתונים מקומיים');
+  }
+}
+
+function save(){
+  _localSave();
+  updateSyncStatus('pending');
+  clearTimeout(_saveTimer);
+  _saveTimer=setTimeout(_doSave,800);
+}
+
+async function _doSave(){
+  if(_saving){ _saveQueued=true; return; }
+  _saving=true; updateSyncStatus('saving');
+  try{
+    const {data,error}=await _sb.rpc('save_lab_state',{
+      p_state_data     : S,
+      p_expected_version: _dbVersion
+    });
+    if(error) throw error;
+    if(data && data.error==='conflict'){
+      _conflictData = data.server_state||null;
+      updateSyncStatus('conflict');
+      document.getElementById('conflict-banner').hidden=false;
+      return;
+    }
+    _dbVersion=data.version;
+    updateSyncStatus('synced');
+  }catch(e){
+    console.error('_doSave',e);
+    updateSyncStatus('error');
+    toast('⚠️ שגיאת שמירה — הנתונים נשמרו מקומית בלבד');
+  }finally{
+    _saving=false;
+    if(_saveQueued){ _saveQueued=false; _doSave(); }
+  }
+}
+
+async function resolveConflict(choice){
+  document.getElementById('conflict-banner').hidden=true;
+  if(choice==='reload'){
+    await loadFromDB();
+    toast('נטענה הגרסה העדכנית מהשרת');
+  } else {
+    // Force-overwrite: fetch real current version then save
+    const {data}=await _sb.from('lab_state').select('version')
+      .eq('user_id',_currentUser.id).maybeSingle();
+    if(data) _dbVersion=data.version;
+    await _doSave();
+    toast('השינויים שלך נשמרו');
+  }
+  _conflictData=null;
+}
+
+function loadExampleData(skipConfirm){
+  if(!skipConfirm&&!confirm('פעולה זו תחליף את כל הנתונים הנוכחיים בנתוני דוגמה. להמשיך?')) return;
+  S=JSON.parse(JSON.stringify(EXAMPLE_DATA));
+  _migrate(S); _dbVersion=0; save(); render();
+  document.getElementById('first-use-overlay').hidden=true;
+  toast('נטענו נתוני דוגמה 📋');
+}
+
+function startEmpty(skipConfirm){
+  if(!skipConfirm&&!confirm('פעולה זו תמחק את כל הנתונים. להמשיך?')) return;
+  S=_makeEmptyState(); _dbVersion=0; save(); render();
+  document.getElementById('first-use-overlay').hidden=true;
+  toast('הנתונים נוקו — מוכן להתחלה חדשה 🗒️');
+}
+
+_sb.auth.onAuthStateChange(async(event,session)=>{
+  _currentUser=session?.user||null;
+  const emailEl=document.getElementById('user-email-display');
+  if(emailEl) emailEl.textContent=_currentUser?.email||'';
+  if(_currentUser){
+    hideLoginScreen();
+    await loadFromDB();
+  } else {
+    showLoginScreen();
+  }
+});
+
+// ─── UTILITIES ───────────────────────────────────────────────────────────────
+const fmt = n => '₪' + Math.round(n).toLocaleString('he-IL');
+const fmtK = n => (Math.abs(n)>=1000 ? (n/1000).toFixed(0)+'K' : Math.round(n).toString()) + '₪';
+const uid = () => Math.random().toString(36).slice(2,9);
+function catLabel(c){
+  const legacy={'equipment_fixed':'ציוד קבוע','equipment_variable':'ציוד','field':'שדה','personnel':'כוח אדם','other':'אחר'};
+  if(legacy[c]) return legacy[c];
+  const found=(S.settings.expenseCategories||[]).find(x=>x.id===c);
+  return found?found.label:c;
+}
+function catColor(c){
+  if(c==='personnel') return 'var(--primary)';
+  const found=(S.settings.expenseCategories||[]).find(x=>x.id===c);
+  return found?found.color:'#64748b';
+}
+const typeLabel = t => ({'student':'סטודנט/ית','researcher':'חוקר/ת','employee':'עובד/ת'}[t]||t);
+
+function asOf(){ return asOfDate; }
+function onOrBefore(dateStr, d){
+  if(!dateStr) return true;
+  return new Date(dateStr) <= d;
+}
+function fmtDate(s){ if(!s) return ''; try{ return new Date(s).toLocaleDateString('he-IL',{year:'numeric',month:'2-digit',day:'2-digit'}); }catch(e){ return s; } }
+function getBudget(id){ return S.budgets.find(b=>b.id===id); }
+function budgetName(id){ const b=getBudget(id); return b?b.name:id; }
+function budgetColor(id){ const b=getBudget(id); return b?b.color:'#64748b'; }
+
+// ─── PERIOD FILTER ───────────────────────────────────────────────────────────
+function updateAsofDisplay(){
+  const el=document.getElementById('asof-display');
+  if(!el) return;
+  if(filterMode==='range'&&fromDate){
+    el.textContent='טווח: '+fmtDate(fromDate.toISOString().slice(0,10))+' — '+fmtDate(asOfDate.toISOString().slice(0,10));
+  } else {
+    el.textContent='נכון ל-'+fmtDate(asOfDate.toISOString().slice(0,10));
+  }
+}
+function setFilterMode(mode){
+  filterMode=mode;
+  document.getElementById('mode-asof').classList.toggle('active',mode==='asof');
+  document.getElementById('mode-range').classList.toggle('active',mode==='range');
+  document.getElementById('asof-ctrls').style.display=mode==='asof'?'':'none';
+  document.getElementById('asof-custom').style.display=mode==='asof'?'':'none';
+  document.getElementById('range-ctrls').style.display=mode==='range'?'':'none';
+  document.getElementById('range-custom').style.display=mode==='range'?'':'none';
+  if(mode==='range'&&!fromDate){
+    fromDate=new Date('2026-01-01');
+    asOfDate=new Date('2027-12-31');
+    const fi=document.getElementById('range-from-input');
+    const ti=document.getElementById('range-to-input');
+    if(fi) fi.value='2026-01-01';
+    if(ti) ti.value='2027-12-31';
+  }
+  updateAsofDisplay();
+  render();
+}
+function setRange(from,to){
+  fromDate=from?new Date(from):null;
+  asOfDate=new Date(to);
+  document.querySelectorAll('#range-ctrls .pb').forEach(b=>b.classList.remove('active'));
+  if(event&&event.target&&event.target.classList.contains('pb')) event.target.classList.add('active');
+  const fi=document.getElementById('range-from-input');
+  const ti=document.getElementById('range-to-input');
+  if(fi) fi.value=from||'';
+  if(ti) ti.value=to;
+  updateAsofDisplay();
+  render();
+}
+function setRangeCustom(){
+  const from=document.getElementById('range-from-input')?.value;
+  const to=document.getElementById('range-to-input')?.value;
+  fromDate=from?new Date(from):null;
+  if(to) asOfDate=new Date(to);
+  document.querySelectorAll('#range-ctrls .pb').forEach(b=>b.classList.remove('active'));
+  updateAsofDisplay();
+  render();
+}
+function setPeriod(p){
+  if(p==='today') asOfDate=new Date(); else asOfDate=new Date(p);
+  document.querySelectorAll('#asof-ctrls .pb').forEach(b=>b.classList.remove('active'));
+  const map={'2024-12-31':'2024','2025-12-31':'2025','2026-12-31':'2026','2027-12-31':'2027','2028-12-31':'2028','today':'היום'};
+  document.querySelectorAll('#asof-ctrls .pb').forEach(b=>{
+    const t=b.textContent.trim();
+    if((p==='today'&&t==='היום')||(p!=='today'&&t===map[p])) b.classList.add('active');
+  });
+  updateAsofDisplay();
+  render();
+}
+function setCustomDate(v){
+  if(!v) return;
+  asOfDate=new Date(v);
+  document.querySelectorAll('#asof-ctrls .pb').forEach(b=>b.classList.remove('active'));
+  updateAsofDisplay();
+  render();
+}
+
+// ─── BUDGET CALCULATIONS ──────────────────────────────────────────────────────
+function budgetStats(budget, date){
+  const d = date||asOf();
+  // In range mode (and when no explicit date override), filter from fromDate too
+  const from = (filterMode==='range'&&!date) ? fromDate : null;
+  const inRange = dateStr => onOrBefore(dateStr,d) && (!from||new Date(dateStr)>=from);
+  const received = budget.payments.filter(p=>inRange(p.date)).reduce((s,p)=>s+p.amountILS,0);
+  const totalPlanned = budget.payments.reduce((s,p)=>s+p.amountILS,0);
+  const expenses = S.expenses.filter(e=>e.budgetId===budget.id&&inRange(e.date)).reduce((s,e)=>s+e.amountILS,0);
+  const personnel = S.employees.reduce((sum,emp)=>sum+emp.allocations.filter(a=>a.budgetId===budget.id&&inRange(a.startDate)).reduce((s,a)=>s+a.amount,0),0);
+  const committed = expenses+personnel;
+  const balance = received - committed;
+  const futurePayments = budget.payments.filter(p=>new Date(p.date)>d).reduce((s,p)=>s+p.amountILS,0);
+  return {received,totalPlanned,expenses,personnel,committed,balance,futurePayments};
+}
+
+function allBudgetsStats(date){
+  const d=date||asOf();
+  let totalReceived=0,totalCommitted=0,totalExpenses=0,totalPersonnel=0,totalPlanned=0,totalFuture=0;
+  // Only include active (non-archived) budgets
+  S.budgets.filter(b=>!b.archived).forEach(b=>{
+    const s=budgetStats(b,d);
+    totalReceived+=s.received; totalCommitted+=s.committed;
+    totalExpenses+=s.expenses; totalPersonnel+=s.personnel;
+    totalPlanned+=s.totalPlanned; totalFuture+=s.futurePayments;
+  });
+  return {totalReceived,totalCommitted,totalExpenses,totalPersonnel,totalPlanned,totalFuture,balance:totalReceived-totalCommitted};
+}
+
+// ─── CURRENT VIEW & RENDER ────────────────────────────────────────────────────
+let currentView='dashboard';
+let viewHistory=['dashboard'];
+let historyPos=0;
+function updateNavBtns(){
+  const back=document.getElementById('nav-back-btn');
+  const fwd=document.getElementById('nav-fwd-btn');
+  if(back){ back.style.opacity=historyPos>0?'1':'.35'; back.style.cursor=historyPos>0?'pointer':'default'; }
+  if(fwd){ fwd.style.opacity=historyPos<viewHistory.length-1?'1':'.35'; fwd.style.cursor=historyPos<viewHistory.length-1?'pointer':'default'; }
+}
+function _applyView(v){
+  currentView=v;
+  document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  document.querySelectorAll('.nav-tab').forEach(el=>el.classList.remove('active'));
+  document.querySelector(`[data-view="${v}"]`).classList.add('active');
+  render();
+  updateNavBtns();
+}
+function showView(v){
+  if(v===currentView) return;
+  viewHistory=viewHistory.slice(0,historyPos+1);
+  viewHistory.push(v);
+  historyPos=viewHistory.length-1;
+  _applyView(v);
+}
+function navBack(){
+  if(historyPos<=0) return;
+  historyPos--;
+  _applyView(viewHistory[historyPos]);
+}
+function navForward(){
+  if(historyPos>=viewHistory.length-1) return;
+  historyPos++;
+  _applyView(viewHistory[historyPos]);
+}
+function render(){
+  try{
+    const asofStr = '· נכון ל-'+fmtDate(asOfDate.toISOString().slice(0,10));
+    if(currentView==='dashboard') renderDashboard();
+    if(currentView==='budgets') renderBudgets();
+    if(currentView==='personnel'){ document.getElementById('pers-asof-lbl').textContent=asofStr; renderPersonnel(); }
+    if(currentView==='expenses'){ document.getElementById('exp-asof-lbl').textContent=asofStr; renderExpenses(); }
+    if(currentView==='interlab') renderInterLab();
+    if(currentView==='settings') renderSettings();
+  }catch(e){
+    console.error('render error',e);
+    toast('⚠️ שגיאת תצוגה: '+e.message);
+  }
+}
+
+// ─── DASHBOARD ────────────────────────────────────────────────────────────────
+function renderDashboard(){
+  const ts = allBudgetsStats();
+  const periodLabel = filterMode==='range'&&fromDate
+    ? 'טווח: '+fmtDate(fromDate.toISOString().slice(0,10))+' — '+fmtDate(asOfDate.toISOString().slice(0,10))
+    : 'נכון ל-'+fmtDate(asOfDate.toISOString().slice(0,10));
+  document.getElementById('dash-asof-lbl').textContent = '· '+periodLabel;
+  // Stat cards
+  const balClass = ts.balance>=0?'green':'red';
+  document.getElementById('dash-stats').innerHTML=`
+    <div class="stat blue">
+      <div class="stat-lbl">🏦 סה"כ התקבל</div>
+      <div class="stat-val">${fmtK(ts.totalReceived)}</div>
+      <div class="stat-sub">מתוך ${fmtK(ts.totalPlanned)} מתוכנן</div>
+    </div>
+    <div class="stat amber">
+      <div class="stat-lbl">📦 ציוד והוצאות</div>
+      <div class="stat-val">${fmtK(ts.totalExpenses)}</div>
+      <div class="stat-sub">מחויב עד התאריך</div>
+    </div>
+    <div class="stat">
+      <div class="stat-lbl">👥 כוח אדם</div>
+      <div class="stat-val">${fmtK(ts.totalPersonnel)}</div>
+      <div class="stat-sub">עלויות שכר מוקצות</div>
+    </div>
+    <div class="stat ${balClass}">
+      <div class="stat-lbl">⚖️ יתרה כוללת</div>
+      <div class="stat-val ${balClass}">${fmtK(ts.balance)}</div>
+      <div class="stat-sub">${ts.futurePayments>0?fmtK(ts.futurePayments)+' עוד בפיפליין':''}</div>
+    </div>
+  `;
+  // Budget cards — only active budgets
+  document.getElementById('dash-budget-cards').innerHTML = S.budgets.filter(b=>!b.archived).map(b=>{
+    const s=budgetStats(b);
+    const pctReceived = s.totalPlanned>0?Math.min(100,s.received/s.totalPlanned*100):0;
+    const pctCommit = s.received>0?Math.min(100,s.committed/s.received*100):0;
+    const balCls = s.balance>=0?'tg':'tr';
+    const persCls = s.totalPlanned>0?'b-blue':'b-gray';
+    return `<div class="bcard">
+      <div class="bcard-hdr">
+        <div class="bdot" style="background:${b.color}"></div>
+        <div><div class="bcard-name">${b.name}</div><div class="bcard-num">${b.number}</div></div>
+        <div style="margin-right:auto;display:flex;gap:.3rem">
+          <span class="badge b-gray fxs">${b.startDate?b.startDate.slice(0,4):''}-${b.endDate?b.endDate.slice(0,4):''}</span>
+        </div>
+      </div>
+      <div class="bcard-body">
+        <div class="brow"><span class="brow-lbl">התקבל</span><span class="brow-val">${fmt(s.received)}</span></div>
+        <div class="brow"><span class="brow-lbl">מחויב</span><span class="brow-val">${fmt(s.committed)}</span></div>
+        <div class="brow"><span class="brow-lbl">יתרה</span><span class="brow-val ${balCls}">${fmt(s.balance)}</span></div>
+        ${s.futurePayments>0?`<div class="brow"><span class="brow-lbl t3">צפוי עתידי</span><span class="brow-val t3">${fmt(s.futurePayments)}</span></div>`:''}
+        <div class="divider" style="margin:.6rem 0"></div>
+        <div class="fxs t3 mb4">קצב ביצוע: ${pctReceived.toFixed(0)}% מהתוכנית</div>
+        <div class="prog" style="margin-bottom:.4rem"><div class="prog-fill" style="width:${pctReceived}%;background:${b.color}"></div></div>
+        <div class="fxs t3">מחויב: ${pctCommit.toFixed(0)}% מהכנסות</div>
+        <div class="prog mt2"><div class="prog-fill ${pctCommit>90?'progress-red':pctCommit>70?'progress-amber':''}" style="width:${pctCommit}%;background:${pctCommit>90?'var(--red)':pctCommit>70?'var(--amber)':'var(--green)'}"></div></div>
+        ${(()=>{
+          const legacyMap={'equipment_fixed':'fixed_assets','equipment_variable':'equipment','field':'field','other':'other'};
+          const bexpsNorm=S.expenses.filter(e=>e.budgetId===b.id).map(e=>({...e,catN:legacyMap[e.category]||e.category}));
+          const persTotal=S.employees.flatMap(emp=>emp.allocations.filter(a=>a.budgetId===b.id)).reduce((sum,a)=>sum+a.amount,0);
+          const expTotal=bexpsNorm.reduce((sum,e)=>sum+e.amountILS,0);
+          const total=persTotal+expTotal;
+          if(total<=0) return '';
+          const cats=getCats();
+          let bar='<div class="divider" style="margin:.5rem 0"></div><div class="fxs t3 mb2">ניצול לפי קטגוריה:</div><div class="cbar">';
+          bar+=`<div class="cbar-seg" style="width:${(persTotal/total*100).toFixed(1)}%;background:var(--primary)" title="כוח אדם"></div>`;
+          cats.forEach(c=>{
+            const amt=bexpsNorm.filter(e=>e.catN===c.id).reduce((s,e)=>s+e.amountILS,0);
+            if(amt>0) bar+=`<div class="cbar-seg" style="width:${(amt/total*100).toFixed(1)}%;background:${c.color}" title="${c.label}"></div>`;
+          });
+          bar+='</div><div style="display:flex;flex-wrap:wrap;gap:.2rem .5rem;margin-top:.3rem">';
+          if(persTotal>0) bar+=`<span class="fxs t3"><span class="cat-dot" style="background:var(--primary)"></span>כוח אדם ${fmtK(persTotal)}</span>`;
+          cats.forEach(c=>{
+            const amt=bexpsNorm.filter(e=>e.catN===c.id).reduce((s,e)=>s+e.amountILS,0);
+            if(amt>0) bar+=`<span class="fxs t3"><span class="cat-dot" style="background:${c.color}"></span>${c.label} ${fmtK(amt)}</span>`;
+          });
+          bar+='</div>';
+          return bar;
+        })()}
+      </div>
+    </div>`;
+  }).join('');
+  // Charts
+  renderAnnualChart();
+  renderDonutChart();
+}
+
+function renderAnnualChart(){
+  const years=[2022,2023,2024,2025,2026,2027,2028];
+  const income=years.map(y=>{
+    const d=new Date(y+'-12-31');
+    if(d>asOfDate) d.setFullYear(asOfDate.getFullYear(),asOfDate.getMonth(),asOfDate.getDate());
+    const start=new Date(y+'-01-01'), end=new Date(y+'-12-31');
+    return S.budgets.filter(b=>!b.archived).reduce((sum,b)=>sum+b.payments.filter(p=>new Date(p.date)>=start&&new Date(p.date)<=end&&onOrBefore(p.date,asOfDate)).reduce((s,p)=>s+p.amountILS,0),0);
+  });
+  const expenses=years.map(y=>{
+    const start=new Date(y+'-01-01'), end=new Date(y+'-12-31');
+    const archivedIds=new Set(S.budgets.filter(b=>b.archived).map(b=>b.id));
+    return S.expenses.filter(e=>!archivedIds.has(e.budgetId)&&new Date(e.date)>=start&&new Date(e.date)<=end&&onOrBefore(e.date,asOfDate)).reduce((s,e)=>s+e.amountILS,0);
+  });
+  const personnel=years.map(y=>{
+    const end=new Date(y+'-12-31');
+    if(!onOrBefore(y+'-01-01',asOfDate)&&!onOrBefore(y+'-12-31',asOfDate)) return 0;
+    return S.employees.reduce((sum,emp)=>sum+emp.allocations.filter(a=>{
+      const sd=new Date(a.startDate); return sd.getFullYear()===y&&onOrBefore(a.startDate,asOfDate);
+    }).reduce((s,a)=>s+a.amount,0),0);
+  });
+  const canvas=document.getElementById('ch-annual');
+  if(chartAnnual){ chartAnnual.destroy(); chartAnnual=null; }
+  const isDark=document.body.style.getPropertyValue('color-scheme')==='dark'||window.matchMedia('(prefers-color-scheme:dark)').matches;
+  const textColor=isDark?'#8ab8ae':'#4a6860';
+  const gridColor=isDark?'rgba(45,72,64,.5)':'rgba(0,0,0,.07)';
+  chartAnnual=new Chart(canvas,{
+    type:'bar',
+    data:{
+      labels:years.map(y=>y.toString()),
+      datasets:[
+        {label:'הכנסות',data:income,backgroundColor:'rgba(42,100,84,.7)',borderRadius:4,borderSkipped:false},
+        {label:'ציוד',data:expenses,backgroundColor:'rgba(217,119,6,.65)',borderRadius:4,borderSkipped:false},
+        {label:'כוח אדם',data:personnel,backgroundColor:'rgba(37,99,235,.6)',borderRadius:4,borderSkipped:false},
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'top',labels:{color:textColor,font:{size:11,family:"'Heebo',sans-serif"},padding:10}}},
+      scales:{
+        x:{grid:{color:gridColor},ticks:{color:textColor,font:{size:11}}},
+        y:{grid:{color:gridColor},ticks:{color:textColor,font:{size:11},callback:v=>fmtK(v)}},
+      }
+    }
+  });
+}
+
+function renderDonutChart(){
+  const canvas=document.getElementById('ch-donut');
+  if(chartDonut){ chartDonut.destroy(); chartDonut=null; }
+  const isDark=window.matchMedia('(prefers-color-scheme:dark)').matches;
+  const textColor=isDark?'#8ab8ae':'#4a6860';
+  const data=S.budgets.filter(b=>!b.archived).map(b=>({name:b.name,val:b.totalILS,color:b.color}));
+  chartDonut=new Chart(canvas,{
+    type:'doughnut',
+    data:{
+      labels:data.map(d=>d.name),
+      datasets:[{data:data.map(d=>d.val),backgroundColor:data.map(d=>d.color),borderWidth:2,borderColor:'var(--surface)'}]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{
+        legend:{display:false},
+        tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${fmt(ctx.parsed)}`}}
+      },
+      cutout:'65%'
+    }
+  });
+  document.getElementById('donut-legend').innerHTML=data.map(d=>`
+    <span style="display:inline-flex;align-items:center;gap:.3rem;font-size:.7rem;color:${isDark?'#8ab8ae':'#4a6860'}">
+      <span style="width:10px;height:10px;border-radius:2px;background:${d.color};flex-shrink:0"></span>${d.name}
+    </span>`).join('');
+}
+
+// ─── BUDGETS VIEW ────────────────────────────────────────────────────────────
+function renderBudgets(){
+  const d=asOf();
+  const periodHdr = filterMode==='range'&&fromDate ? 'בטווח' : 'עד תאריך';
+  const thead=document.querySelector('#budgets-table thead tr');
+  if(thead){
+    thead.children[3].textContent='התקבל ('+periodHdr+')';
+    thead.children[4].textContent='מחויב ('+periodHdr+')';
+  }
+  const makeBRow=(b,isArch)=>{
+    const s=budgetStats(b,d);
+    const balCls=s.balance>=0?'tg':'tr';
+    return `<tr style="${isArch?'opacity:.55':''}">
+      <td><div class="frow" style="gap:.4rem"><div style="width:9px;height:9px;border-radius:50%;background:${b.color};flex-shrink:0"></div><span class="fw7">${b.name}</span>${isArch?'<span class="badge b-archive" style="font-size:.6rem">ארכיון</span>':''}</div></td>
+      <td><span class="t3" style="direction:ltr;display:inline-block">${b.number}</span></td>
+      <td class="fw7">${fmt(b.totalILS)}</td>
+      <td>${fmt(s.received)}</td>
+      <td>${fmt(s.committed)}</td>
+      <td class="fw7 ${balCls}">${fmt(s.balance)}</td>
+      <td class="t3 fxs">${b.startDate?b.startDate.slice(0,7):''} → ${b.endDate?b.endDate.slice(0,7):''}</td>
+      <td>
+        <div class="frow" style="gap:.2rem;flex-wrap:wrap">
+          <button class="btn btn-g btn-xs" onclick="editBudget('${b.id}')">✏️</button>
+          <button class="btn btn-g btn-xs" onclick="showBudgetDetail('${b.id}')">📋</button>
+          <button class="btn btn-g btn-xs" onclick="toggleArchive('${b.id}')" title="${isArch?'הוצא מארכיון':'העבר לארכיון'}" style="color:${isArch?'var(--green)':'var(--amber)'}">
+            ${isArch?'🔄 הפעל':'📦 ארכיון'}
+          </button>
+        </div>
+      </td>
+    </tr>`;
+  };
+  const active=S.budgets.filter(b=>!b.archived);
+  const archived=S.budgets.filter(b=>b.archived);
+  const tbody=document.getElementById('budgets-tbody');
+  tbody.innerHTML=active.map(b=>makeBRow(b,false)).join('');
+
+  // Archived section
+  const archArea=document.getElementById('archived-budgets-area');
+  if(archArea){
+    if(archived.length>0){
+      archArea.innerHTML=`
+        <div class="archived-hdr">📦 ארכיון תקציבים (${archived.length}) — אינם נכללים בחישובים הכספיים</div>
+        <div class="card mb5" style="opacity:.7">
+          <div class="tw"><table>
+            <thead><tr><th>שם</th><th>מספר</th><th>סה"כ</th><th>התקבל</th><th>מחויב</th><th>יתרה</th><th>תאריכים</th><th>פעולות</th></tr></thead>
+            <tbody>${archived.map(b=>makeBRow(b,true)).join('')}</tbody>
+          </table></div>
+        </div>`;
+    } else { archArea.innerHTML=''; }
+  }
+  // Re-render budget detail panel if one is open
+  const detailArea=document.getElementById('budget-detail-area');
+  if(detailArea&&detailArea.dataset.open){
+    const openBid=detailArea.dataset.open;
+    detailArea.dataset.open='';
+    showBudgetDetail(openBid);
+  }
+}
+
+function showBudgetDetail(bid){
+  const b=getBudget(bid); if(!b) return;
+  const s=budgetStats(b);
+  const container=document.getElementById('budget-detail-area');
+  if(container.dataset.open===bid){ container.innerHTML=''; container.dataset.open=''; return; }
+  container.dataset.open=bid;
+  const d=asOf();
+  const isRange=filterMode==='range'&&fromDate;
+  function inPeriod(dateStr){ if(!dateStr) return false; const dt=new Date(dateStr); if(dt>d) return false; if(isRange&&dt<fromDate) return false; return true; }
+  const periodLabel=isRange?'בטווח תאריכים':'עד '+fmtDate(d.toISOString().slice(0,10));
+  const persAllocs=S.employees.flatMap(emp=>emp.allocations.filter(a=>a.budgetId===bid).map(a=>({...a,empName:emp.name})));
+  // Filtered by period
+  const persAllocsFiltered=persAllocs.filter(a=>inPeriod(a.startDate));
+  const committedFiltered=persAllocsFiltered.reduce((s,a)=>s+a.amount,0);
+  // Planned personnel up to selected date: sum yearlyPlan years <= asOf year (or in range)
+  const asOfYear=d.getFullYear().toString();
+  const fromYear=isRange&&fromDate?fromDate.getFullYear().toString():null;
+  const persPlanned=(b.yearlyPlan||[]).filter(r=>r.year<=asOfYear&&(!fromYear||r.year>=fromYear)).reduce((s,r)=>s+(r.personnel||0),0);
+  const bexps=S.expenses.filter(e=>e.budgetId===bid);
+  container.innerHTML=`<div class="card mb5">
+    <div class="card-hdr">
+      <span class="card-title" style="color:${b.color}">📋 פירוט תקציב: ${b.name}</span>
+      <button class="btn btn-g btn-sm" onclick="document.getElementById('budget-detail-area').innerHTML='';document.getElementById('budget-detail-area').dataset.open=''">✕ סגור</button>
+    </div>
+    <div class="card-body">
+      <div class="g2 mb5">
+        <div>
+          <div class="fw7 fs mb4">פעימות תשלום</div>
+          <table><thead><tr><th>תאריך</th><th>סכום</th><th>הערה</th></tr></thead>
+          <tbody>${b.payments.map(p=>`<tr style="${onOrBefore(p.date,asOf())?'':'opacity:.5'}">
+            <td>${fmtDate(p.date)}</td><td class="fw7">${fmt(p.amountILS)}</td>
+            <td class="t3">${p.note||''} ${!onOrBefore(p.date,asOf())?'<span class="badge b-amber" style="font-size:.65rem">עתידי</span>':''}</td>
+          </tr>`).join('')}</tbody>
+          </table>
+        </div>
+        <div>
+          <div class="fw7 fs mb4">תכנון שנתי לפי קטגוריה</div>
+          ${(()=>{
+            const yp=b.yearlyPlan||[];
+            const legacyMap={'equipment_fixed':'fixed_assets','equipment_variable':'equipment','field':'field','other':'other'};
+            const bexpsNorm=S.expenses.filter(e=>e.budgetId===bid).map(e=>({...e,catN:legacyMap[e.category]||e.category}));
+            const persAlloc=S.employees.flatMap(emp=>emp.allocations.filter(a=>a.budgetId===bid));
+            const catsByYear={};
+            const allYears=new Set([...yp.map(r=>r.year)]);
+            bexpsNorm.forEach(e=>{ const y=e.date.slice(0,4); allYears.add(y); });
+            persAlloc.forEach(a=>{ const y=a.startDate.slice(0,4); allYears.add(y); });
+            const cats=getCats();
+            const sortedYears=[...allYears].sort();
+            if(!sortedYears.length) return '<div class="fxs t3">אין נתונים</div>';
+            let tbl=`<div style="overflow-x:auto"><table class="yp-table"><thead><tr><th>שנה</th><th style="color:var(--primary)">כוח אדם (בפועל)</th>`;
+            cats.forEach(c=>{ tbl+=`<th style="color:${c.color}">${c.label}</th>`; });
+            tbl+='<th>סה"כ מתוכנן</th><th>סה"כ בפועל</th></tr></thead><tbody>';
+            sortedYears.forEach(yr=>{
+              const plan=yp.find(r=>r.year===yr)||{};
+              const persActual=persAlloc.filter(a=>a.startDate.slice(0,4)===yr).reduce((s,a)=>s+a.amount,0);
+              const expActualByCat={};
+              cats.forEach(c=>{ expActualByCat[c.id]=bexpsNorm.filter(e=>e.date.slice(0,4)===yr&&e.catN===c.id).reduce((s,e)=>s+e.amountILS,0); });
+              const plannedTotal=(plan.personnel||0)+cats.reduce((s,c)=>s+(plan[c.id]||0),0);
+              const actualTotal=persActual+cats.reduce((s,c)=>s+(expActualByCat[c.id]||0),0);
+              tbl+=`<tr><td class="fw7">${yr}</td>`;
+              tbl+=`<td><span class="fw7">${fmt(persActual)}</span>`;
+              if(plan.personnel) tbl+=`<br><span class="fxs t3">תוכנן: ${fmt(plan.personnel)}</span>`;
+              tbl+=`</td>`;
+              cats.forEach(c=>{
+                const actual=expActualByCat[c.id]||0;
+                const planned=plan[c.id]||0;
+                tbl+=`<td>${actual>0?`<span class="fw7">${fmt(actual)}</span>`:'<span class="t3">—</span>'}`;
+                if(planned) tbl+=`<br><span class="fxs t3">תוכנן: ${fmt(planned)}</span>`;
+                tbl+=`</td>`;
+              });
+              tbl+=`<td class="fw7">${fmt(plannedTotal)}</td><td class="fw7 ${actualTotal>plannedTotal&&plannedTotal>0?'tr':'tg'}">${fmt(actualTotal)}</td></tr>`;
+            });
+            tbl+='</tbody></table></div>';
+            // breakdown bar — actual
+            const totalActual=sortedYears.reduce((s,yr)=>{
+              const persA=persAlloc.filter(a=>a.startDate.slice(0,4)===yr).reduce((t,a)=>t+a.amount,0);
+              const expA=bexpsNorm.filter(e=>e.date.slice(0,4)===yr).reduce((t,e)=>t+e.amountILS,0);
+              return s+persA+expA;
+            },0);
+            if(totalActual>0){
+              const persTotal=persAlloc.reduce((s,a)=>s+a.amount,0);
+              let bar='<div class="fxs t3 mt4 mb2">חלוקה בפועל:</div><div class="cbar" style="height:14px">';
+              bar+=`<div class="cbar-seg" style="width:${(persTotal/totalActual*100).toFixed(1)}%;background:var(--primary)" title="כוח אדם: ${fmt(persTotal)}"></div>`;
+              cats.forEach(c=>{
+                const amt=bexpsNorm.filter(e=>e.catN===c.id).reduce((s,e)=>s+e.amountILS,0);
+                if(amt>0) bar+=`<div class="cbar-seg" style="width:${(amt/totalActual*100).toFixed(1)}%;background:${c.color}" title="${c.label}: ${fmt(amt)}"></div>`;
+              });
+              bar+='</div>';
+              bar+='<div style="display:flex;flex-wrap:wrap;gap:.3rem .7rem;margin-top:.3rem">';
+              bar+=`<span class="fxs t3"><span class="cat-dot" style="background:var(--primary)"></span>כוח אדם: ${fmt(persTotal)}</span>`;
+              cats.forEach(c=>{
+                const amt=bexpsNorm.filter(e=>e.catN===c.id).reduce((s,e)=>s+e.amountILS,0);
+                if(amt>0) bar+=`<span class="fxs t3"><span class="cat-dot" style="background:${c.color}"></span>${c.label}: ${fmt(amt)}</span>`;
+              });
+              bar+='</div>';
+              tbl+=bar;
+            }
+            if(b.notes) tbl+='<div class="divider" style="margin-top:.5rem"></div><div class="fxs t3 mt2">'+b.notes+'</div>';
+            return tbl;
+          })()}
+        </div>
+      </div>
+      <div class="g2">
+        <div>
+          <div class="fw7 fs mb4">הקצאות כוח אדם מתקציב זה</div>
+          ${(()=>{
+            const remaining=persPlanned>0?persPlanned-committedFiltered:null;
+            const pct=persPlanned>0?Math.min(100,committedFiltered/persPlanned*100):null;
+            const barColor=pct!==null?(pct>95?'var(--red)':pct>80?'var(--amber)':'var(--primary)'):'var(--primary)';
+            let summary='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.4rem;margin-bottom:.6rem">';
+            summary+='<div style="text-align:center;padding:.35rem;background:var(--surface2);border-radius:4px"><div class="fxs t3 mb1">מתוכנן ('+periodLabel+')</div><div class="fw8 fxs">'+(persPlanned>0?fmt(persPlanned):'<span class="t3">—</span>')+'</div></div>';
+            summary+='<div style="text-align:center;padding:.35rem;background:var(--surface2);border-radius:4px"><div class="fxs t3 mb1">הוקצה בפועל</div><div class="fw8 fxs" style="color:var(--primary)">'+fmt(committedFiltered)+'</div></div>';
+            summary+='<div style="text-align:center;padding:.35rem;background:var(--surface2);border-radius:4px"><div class="fxs t3 mb1">יתרה</div><div class="fw7 fxs '+(remaining!==null?(remaining<0?'tr':'tg'):'')+'">'+(remaining!==null?fmt(remaining):'<span class="t3">—</span>')+'</div></div>';
+            summary+='</div>';
+            if(pct!==null) summary+='<div class="prog mb3"><div class="prog-fill" style="width:'+pct+'%;background:'+barColor+'"></div></div>';
+            if(persAllocs.length===0) return summary+'<div class="empty" style="padding:1rem"><div class="fxs t3">אין הקצאות כוח אדם</div></div>';
+            let tbl=summary+'<table><thead><tr><th>עובד</th><th>סכום</th><th>תאריך</th><th>הערה</th></tr></thead><tbody>';
+            persAllocs.forEach(a=>{
+              const inP=inPeriod(a.startDate);
+              tbl+='<tr style="'+(inP?'':'opacity:.45')+'">';
+              tbl+='<td class="fw6">'+a.empName+'</td>';
+              tbl+='<td>'+fmt(a.amount)+'</td>';
+              tbl+='<td class="fxs t3">'+(a.startDate?fmtDate(a.startDate):'')+'</td>';
+              tbl+='<td class="fxs t3">'+(a.note||'')+(inP?'':'<span class="badge b-gray" style="font-size:.6rem;margin-right:.3rem">מחוץ לטווח</span>')+'</td>';
+              tbl+='</tr>';
+            });
+            tbl+='</tbody></table>';
+            if(persAllocs.length>persAllocsFiltered.length){
+              tbl+='<div class="fxs t3 mt2" style="color:var(--text3)">מוצגות '+persAllocsFiltered.length+' הקצאות מתוך '+persAllocs.length+' סה"כ (לפי '+periodLabel+')</div>';
+            }
+            return tbl;
+          })()}
+        </div>
+        <div>
+          <div class="fw7 fs mb4">הוצאות ציוד ושונות</div>
+          ${bexps.length?`<table><thead><tr><th>תאריך</th><th>תיאור</th><th>סכום</th></tr></thead>
+          <tbody>${bexps.map(e=>`<tr><td>${fmtDate(e.date)}</td><td>${e.description}</td><td class="fw6">${fmt(e.amountILS)}</td></tr>`).join('')}</tbody></table>`
+          :'<div class="empty" style="padding:1rem"><div class="fxs t3">אין הוצאות רשומות</div></div>'}
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+// ─── PERSONNEL VIEW ───────────────────────────────────────────────────────────
+function renderPersonnel(){
+  const d=asOf();
+  const isRange=filterMode==='range'&&fromDate;
+  const periodLabel=isRange?'בטווח':'עד כה';
+  // Helper: is date in current period?
+  function inPeriod(dateStr){
+    if(!dateStr) return false;
+    const dt=new Date(dateStr);
+    if(dt>d) return false;
+    if(isRange&&dt<fromDate) return false;
+    return true;
+  }
+  // Build per-budget stats
+  const budgetStats={};
+  S.budgets.filter(b=>!b.archived).forEach(b=>{
+    // Received: payments in period
+    const received=b.payments.filter(p=>inPeriod(p.date)).reduce((s,p)=>s+p.amountILS,0);
+    // Total received ever (up to asOf, ignoring fromDate) for full context
+    const receivedTotal=b.payments.filter(p=>onOrBefore(p.date,d)).reduce((s,p)=>s+p.amountILS,0);
+    // Planned personnel: sum yearlyPlan[].personnel
+    const plannedPers=(b.yearlyPlan||[]).reduce((s,r)=>s+(r.personnel||0),0);
+    // Committed: employee allocations in period
+    const committed=S.employees.reduce((sum,emp)=>{
+      return sum+emp.allocations.filter(a=>a.budgetId===b.id&&inPeriod(a.startDate)).reduce((s,a)=>s+a.amount,0);
+    },0);
+    budgetStats[b.id]={name:b.name,color:b.color,plannedPers,committed,received,receivedTotal,totalILS:b.totalILS};
+  });
+  // Archived budgets still in use
+  const extraBudgets={};
+  S.employees.forEach(emp=>{
+    emp.allocations.filter(a=>inPeriod(a.startDate)&&!budgetStats[a.budgetId]).forEach(a=>{
+      if(!extraBudgets[a.budgetId]) extraBudgets[a.budgetId]=0;
+      extraBudgets[a.budgetId]+=a.amount;
+    });
+  });
+  const totalCommitted=Object.values(budgetStats).reduce((s,v)=>s+v.committed,0)+Object.values(extraBudgets).reduce((s,v)=>s+v,0);
+  const totalReceived=Object.values(budgetStats).reduce((s,v)=>s+v.received,0);
+
+  const budgetCards=Object.entries(budgetStats).map(([bid,bs])=>{
+    // Primary comparison: committed vs received (in period)
+    const pctOfReceived=bs.received>0?Math.min(100,bs.committed/bs.received*100):null;
+    // Secondary: vs planned
+    const pctOfPlanned=bs.plannedPers>0?Math.min(100,bs.committed/bs.plannedPers*100):null;
+    const remainFromReceived=bs.received>0?bs.received-bs.committed:null;
+    const barColor=pctOfReceived>90?'var(--red)':pctOfReceived>70?'var(--amber)':'var(--primary)';
+    const remCls=remainFromReceived!==null?(remainFromReceived<0?'tr':'tg'):'';
+    return '<div class="card" style="border-top:3px solid '+bs.color+'">'+
+      '<div class="card-body" style="padding:.75rem">'+
+        '<div class="fbetween mb3">'+
+          '<span class="fw7 fxs" style="color:'+bs.color+'">'+bs.name+'</span>'+
+          (pctOfReceived!==null?'<span class="badge fxs" style="background:'+barColor+'20;color:'+barColor+'">'+pctOfReceived.toFixed(0)+'% מהתקבל</span>':'')+
+        '</div>'+
+        '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.35rem .5rem;margin-bottom:.5rem">'+
+          '<div style="text-align:center;padding:.3rem;background:var(--surface2);border-radius:4px">'+
+            '<div class="fxs t3 mb1">התקבל '+periodLabel+'</div>'+
+            '<div class="fw8 fxs">'+fmt(bs.received)+'</div>'+
+          '</div>'+
+          '<div style="text-align:center;padding:.3rem;background:var(--surface2);border-radius:4px">'+
+            '<div class="fxs t3 mb1">הוקצה לעובדים</div>'+
+            '<div class="fw8 fxs" style="color:var(--primary)">'+fmt(bs.committed)+'</div>'+
+          '</div>'+
+          '<div style="text-align:center;padding:.3rem;background:var(--surface2);border-radius:4px">'+
+            '<div class="fxs t3 mb1">נשאר מהתקבל</div>'+
+            '<div class="fw7 fxs '+remCls+'">'+(remainFromReceived!==null?fmt(remainFromReceived):'<span class="t3">—</span>')+'</div>'+
+          '</div>'+
+        '</div>'+
+        (pctOfReceived!==null?'<div class="prog mb2"><div class="prog-fill" style="width:'+pctOfReceived+'%;background:'+barColor+'"></div></div>':'')+
+        (bs.plannedPers>0?'<div class="fxs t3">מתוכנן כ"א: '+fmt(bs.plannedPers)+(pctOfPlanned!==null?' ('+pctOfPlanned.toFixed(0)+'% נוצל)':'')+'</div>':'')+
+        (bs.receivedTotal!==bs.received?'<div class="fxs t3">סה"כ התקבל (כולל): '+fmt(bs.receivedTotal)+'</div>':'')+
+      '</div>'+
+    '</div>';
+  }).join('');
+
+  document.getElementById('pers-summary').innerHTML=
+    '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.75rem;margin-bottom:.75rem">'+
+      budgetCards+
+      (Object.keys(extraBudgets).length?Object.entries(extraBudgets).map(function([bid,amt]){
+        return '<div class="card" style="border-top:3px solid '+budgetColor(bid)+'">'+
+          '<div class="card-body" style="padding:.75rem">'+
+            '<div class="fw7 fxs mb2" style="color:'+budgetColor(bid)+'">'+budgetName(bid)+' (ארכיון)</div>'+
+            '<div class="fxs t3">הוקצה: <span class="fw7">'+fmt(amt)+'</span></div>'+
+          '</div></div>';
+      }).join(''):'')+
+    '</div>'+
+    '<div class="fbetween" style="padding:.4rem .6rem;background:var(--surface2);border-radius:var(--rs)">'+
+      '<span class="fxs t3">סה"כ הוקצה לעובדים ('+periodLabel+'):</span>'+
+      '<span class="fw8 fs">'+fmt(totalCommitted)+'</span>'+
+      (totalReceived>0?'<span class="fxs t3">מתוך התקבל: <span class="fw7">'+fmt(totalReceived)+'</span></span>':'')+
+    '</div>';
+  // Employee rows
+  document.getElementById('pers-tbody').innerHTML=S.employees.map(emp=>{
+    const allocs=emp.allocations.filter(a=>onOrBefore(a.startDate,d));
+    const totalCommit=allocs.reduce((s,a)=>s+a.amount,0);
+    const chips=allocs.map(a=>`<span class="chip" style="color:${budgetColor(a.budgetId)}">${budgetName(a.budgetId)}: ${fmtK(a.amount)}</span>`).join('');
+    return `<tr>
+      <td class="fw7">${emp.name}</td>
+      <td><span class="badge b-gray">${typeLabel(emp.type)}</span></td>
+      <td class="fw7 tab">${fmt(emp.monthlyILS)}</td>
+      <td class="fw7">${totalCommit>0?fmt(totalCommit):'<span class="t3">—</span>'}</td>
+      <td><div class="chips">${chips||'<span class="t3 fxs">ללא הקצאה</span>'}</div></td>
+      <td><span class="badge ${emp.active?'b-green':'b-gray'}">${emp.active?'פעיל':'לא פעיל'}</span></td>
+      <td><button class="btn btn-g btn-xs" onclick="editEmp('${emp.id}')">✏️ ערוך</button></td>
+    </tr>`;
+  }).join('');
+}
+
+// ─── EXPENSES VIEW ────────────────────────────────────────────────────────────
+function renderExpenses(){
+  const d=asOf();
+  const fBudget=document.getElementById('exp-filter-budget')?.value||'';
+  const fCat=document.getElementById('exp-filter-cat')?.value||'';
+  // Populate budget dropdown
+  const sel=document.getElementById('exp-filter-budget');
+  if(sel){
+    const cur=sel.value;
+    sel.innerHTML='<option value="">כל התקציבים</option>'+S.budgets.map(b=>`<option value="${b.id}"${b.id===cur?' selected':''}>${b.name}</option>`).join('');
+  }
+  // Also populate expense modal budget select
+  const exSel=document.getElementById('ex-budget');
+  if(exSel&&!exSel.dataset.populated){
+    exSel.innerHTML='<option value="">-- בחר תקציב --</option>'+S.budgets.map(b=>`<option value="${b.id}">${b.name}</option>`).join('');
+  }
+  const filtered=S.expenses.filter(e=>{
+    if(!onOrBefore(e.date,d)) return false;
+    if(fBudget&&e.budgetId!==fBudget) return false;
+    if(fCat&&e.category!==fCat) return false;
+    return true;
+  }).sort((a,b)=>new Date(b.date)-new Date(a.date));
+  // Populate category filter dropdown dynamically
+  const catFilterSel=document.getElementById('exp-filter-cat');
+  if(catFilterSel){
+    const prevCat=catFilterSel.value;
+    catFilterSel.innerHTML='<option value="">כל הקטגוריות</option>'+getCats().map(c=>`<option value="${c.id}"${c.id===prevCat?' selected':''}>${c.label}</option>`).join('');
+  }
+  // Summary by dynamic categories
+  const catTotals={};
+  getCats().forEach(c=>{ catTotals[c.id]=0; });
+  filtered.forEach(e=>{
+    const legacyMap={'equipment_fixed':'fixed_assets','equipment_variable':'equipment','field':'field','other':'other'};
+    const key=legacyMap[e.category]||e.category;
+    if(catTotals[key]!==undefined) catTotals[key]+=e.amountILS; else { if(!catTotals['other']) catTotals['other']=0; catTotals['other']+=e.amountILS; }
+  });
+  const total=filtered.reduce((s,e)=>s+e.amountILS,0);
+  document.getElementById('exp-summary').innerHTML=`
+    <div class="card"><div class="card-body"><div class="stat-lbl mb4">סה"כ</div><div class="stat-val">${fmt(total)}</div></div></div>
+    ${getCats().filter(c=>catTotals[c.id]>0).map(c=>`<div class="card"><div class="card-body"><div class="stat-lbl mb4" style="color:${c.color}">${c.label}</div><div class="stat-val" style="font-size:1.2rem">${fmt(catTotals[c.id])}</div></div></div>`).join('')}
+  `;
+  document.getElementById('exp-tbody').innerHTML=filtered.map(e=>`<tr>
+    <td>${fmtDate(e.date)}</td>
+    <td class="fw6">${e.description}</td>
+    <td class="fw7">${fmt(e.amountILS)}</td>
+    <td><span class="badge b-blue" style="background:${budgetColor(e.budgetId)}20;color:${budgetColor(e.budgetId)}">${budgetName(e.budgetId)}</span></td>
+    <td><span class="badge b-gray">${catLabel(e.category)}</span></td>
+    <td><button class="btn btn-g btn-xs" onclick="editExp('${e.id}')">✏️</button></td>
+  </tr>`).join('')||(filtered.length===0?`<tr><td colspan="6"><div class="empty">אין הוצאות</div></td></tr>`:'');
+}
+
+// ─── INTERLAB VIEW ────────────────────────────────────────────────────────────
+function renderInterLab(){
+  const cards=S.interLab.map(lab=>{
+    const mySum=lab.iOwe.reduce((s,r)=>s+r.amount,0);
+    const theySum=lab.theyOwe.reduce((s,r)=>s+r.amount,0);
+    const net=theySum-mySum;
+    const cls=net>0?'pos':net<0?'neg':'zer';
+    const lbl=net>0?'חייבים לי':net<0?'אני חייב':'מאוזן';
+    return `<div class="lcard" onclick="showLabDetail('${lab.id}')">
+      <div class="lcard-name">${lab.labName}</div>
+      <div class="lcard-bal ${cls}">${fmt(Math.abs(net))}</div>
+      <div class="lcard-lbl">${lbl}</div>
+      <div class="fxs t3 mt2">אני חייב: ${fmt(mySum)} | חייבים לי: ${fmt(theySum)}</div>
+    </div>`;
+  }).join('');
+  document.getElementById('lab-cards').innerHTML=cards;
+  if(activeLab){
+    const lab=S.interLab.find(l=>l.id===activeLab);
+    if(lab) renderLabDetail(lab);
+    else { document.getElementById('lab-detail').innerHTML=''; activeLab=null; }
+  }
+}
+function showLabDetail(lid){
+  if(activeLab===lid){ activeLab=null; document.getElementById('lab-detail').innerHTML=''; return; }
+  activeLab=lid;
+  const lab=S.interLab.find(l=>l.id===lid);
+  if(lab) renderLabDetail(lab);
+}
+function renderLabDetail(lab){
+  const mySum=lab.iOwe.reduce((s,r)=>s+r.amount,0);
+  const theySum=lab.theyOwe.reduce((s,r)=>s+r.amount,0);
+  const net=theySum-mySum;
+  document.getElementById('lab-detail').innerHTML=`<div class="card mb5">
+    <div class="card-hdr">
+      <span class="card-title">🤝 ${lab.labName} — יתרה: <span class="${net>=0?'tg':'tr'}">${fmt(net)}</span></span>
+      <div class="frow gap-2">
+        <button class="btn btn-g btn-sm" onclick="openDebtModal('${lab.id}','iOwe')">+ אני חייב</button>
+        <button class="btn btn-g btn-sm" onclick="openDebtModal('${lab.id}','theyOwe')">+ חייבים לי</button>
+        <button class="btn btn-g btn-sm" onclick="openLabModal('${lab.id}')">✏️</button>
+        <button class="btn btn-g btn-sm" onclick="activeLab=null;document.getElementById('lab-detail').innerHTML=''">✕</button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="g2">
+        <div>
+          <div class="fw7 fs mb4" style="color:var(--red)">⬅️ אני חייב לרשם (${fmt(mySum)})</div>
+          <table><thead><tr><th>תיאור</th><th>תאריך</th><th>סכום</th><th></th></tr></thead>
+          <tbody>${lab.iOwe.map(r=>`<tr>
+            <td>${r.description}</td><td class="t3">${fmtDate(r.date)}</td><td class="fw7">${fmt(r.amount)}</td>
+            <td><button class="btn btn-g btn-xs" onclick="editDebt('${lab.id}','iOwe','${r.id}')">✏️</button></td>
+          </tr>`).join('')||'<tr><td colspan="4" class="t3 fxs" style="padding:.75rem">אין רשומות</td></tr>'}</tbody></table>
+        </div>
+        <div>
+          <div class="fw7 fs mb4" style="color:var(--green)">➡️ חייבים לי (${fmt(theySum)})</div>
+          <table><thead><tr><th>תיאור</th><th>תאריך</th><th>סכום</th><th></th></tr></thead>
+          <tbody>${lab.theyOwe.map(r=>`<tr>
+            <td>${r.description}</td><td class="t3">${fmtDate(r.date)}</td><td class="fw7">${fmt(r.amount)}</td>
+            <td><button class="btn btn-g btn-xs" onclick="editDebt('${lab.id}','theyOwe','${r.id}')">✏️</button></td>
+          </tr>`).join('')||'<tr><td colspan="4" class="t3 fxs" style="padding:.75rem">אין רשומות</td></tr>'}</tbody></table>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+// ─── BUDGET MODAL ─────────────────────────────────────────────────────────────
+function openBudgetModal(id){
+  document.getElementById('modal-budget-title').textContent = id?'ערוך תקציב':'הוסף תקציב';
+  document.getElementById('b-delete-btn').style.display = id?'inline-flex':'none';
+  document.getElementById('b-currency').onchange = function(){ document.getElementById('b-rate-wrap').style.display=this.value==='USD'?'':'none'; };
+  if(id){
+    const b=getBudget(id);
+    document.getElementById('b-id').value=b.id;
+    document.getElementById('b-name').value=b.name;
+    document.getElementById('b-number').value=b.number;
+    document.getElementById('b-currency').value=b.currency||'ILS';
+    document.getElementById('b-rate').value=b.dollarRate||3.65;
+    document.getElementById('b-rate-wrap').style.display=b.currency==='USD'?'':'none';
+    document.getElementById('b-total').value=b.totalILS;
+    document.getElementById('b-color').value=b.color;
+    document.getElementById('b-start').value=b.startDate;
+    document.getElementById('b-end').value=b.endDate;
+    document.getElementById('b-notes').value=b.notes||'';
+    renderYearPlan(b.yearlyPlan||[]);
+    renderPaymentRows(b.payments||[]);
+  } else {
+    document.getElementById('b-id').value='';
+    ['b-name','b-number','b-total','b-notes'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('b-currency').value='ILS';
+    document.getElementById('b-rate-wrap').style.display='none';
+    document.getElementById('b-color').value='#2a6454';
+    document.getElementById('b-start').value='';
+    document.getElementById('b-end').value='';
+    renderYearPlan([]);
+    renderPaymentRows([]);
+  }
+  document.getElementById('modal-budget').hidden=false;
+}
+function editBudget(id){ openBudgetModal(id); }
+
+function renderPaymentRows(payments){
+  document.getElementById('payment-rows').innerHTML=payments.map((p,i)=>`
+    <div class="pay-row" id="pr-${p.id||i}">
+      <input type="date" value="${p.date}" placeholder="תאריך" class="pr-date" style="font-size:.78rem">
+      <input type="number" value="${p.amountILS}" placeholder="סכום ₪" class="pr-amt" style="font-size:.78rem">
+      <input type="text" value="${p.note||''}" placeholder="הערה" class="pr-note" style="font-size:.78rem">
+      <button class="btn btn-g btn-xs" onclick="this.closest('.pay-row').remove()" style="color:var(--red)">✕</button>
+    </div>`).join('');
+}
+function addPaymentRow(){
+  const div=document.createElement('div');
+  div.className='pay-row';
+  div.innerHTML=`
+    <input type="date" placeholder="תאריך" class="pr-date" style="font-size:.78rem">
+    <input type="number" placeholder="סכום ₪" class="pr-amt" style="font-size:.78rem">
+    <input type="text" placeholder="הערה" class="pr-note" style="font-size:.78rem">
+    <button class="btn btn-g btn-xs" onclick="this.closest('.pay-row').remove()" style="color:var(--red)">✕</button>`;
+  document.getElementById('payment-rows').appendChild(div);
+}
+
+// ─── YEARLY PLAN ─────────────────────────────────────────────────────────────
+function getCats(){ return S.settings.expenseCategories||[]; }
+
+function renderYearPlan(yearlyPlan){
+  const cats=getCats();
+  const container=document.getElementById('year-plan-container');
+  if(!yearlyPlan||yearlyPlan.length===0){
+    container.innerHTML=`<div class="fxs t3">לחץ <b>+ הוסף שנה</b> להגדיר חלוקה שנתית.</div>`;
+    return;
+  }
+  let html=`<table class="yp-table"><thead><tr>
+    <th>שנה</th>
+    <th><span class="cat-dot" style="background:var(--primary)"></span>כוח אדם ₪</th>
+    ${cats.map(c=>`<th><span class="cat-dot" style="background:${c.color}"></span>${c.label} ₪</th>`).join('')}
+    <th>סה"כ</th><th></th>
+  </tr></thead><tbody>`;
+  yearlyPlan.forEach(row=>{
+    const persVal=row.personnel||0;
+    const catSum=cats.reduce((s,c)=>s+(row[c.id]||0),0);
+    const total=persVal+catSum;
+    html+=`<tr>
+      <td><input class="yp-year" type="number" value="${row.year}" style="width:68px;font-size:.78rem;border:1px solid var(--border);border-radius:4px;background:var(--surface);color:var(--text);padding:.2rem .3rem" oninput="updateYPTotal(this)"></td>
+      <td><input class="yp-val" data-cat="personnel" type="number" value="${persVal||''}" placeholder="0" style="width:85px;padding:.2rem .35rem;border:1px solid var(--border);border-radius:4px;background:var(--surface);color:var(--text);font-size:.78rem" oninput="updateYPTotal(this)"></td>
+      ${cats.map(c=>`<td><input class="yp-val" data-cat="${c.id}" type="number" value="${row[c.id]||''}" placeholder="0" style="width:85px;padding:.2rem .35rem;border:1px solid var(--border);border-radius:4px;background:var(--surface);color:var(--text);font-size:.78rem" oninput="updateYPTotal(this)"></td>`).join('')}
+      <td class="yp-total">${total>0?fmt(total):'—'}</td>
+      <td><button class="btn btn-g btn-xs" style="color:var(--red)" onclick="this.closest('tr').remove()" type="button">✕</button></td>
+    </tr>`;
+  });
+  html+='</tbody></table>';
+  container.innerHTML=html;
+}
+
+function addYearPlanRow(){
+  const cats=getCats();
+  const tbody=document.querySelector('#year-plan-container table tbody');
+  if(!tbody){ renderYearPlan([{year:new Date().getFullYear()+1}]); return; }
+  // guess next year from existing rows
+  const rows=[...tbody.querySelectorAll('tr')];
+  const lastYear=rows.length?+(rows[rows.length-1].querySelector('.yp-year').value)||0:0;
+  const nextYear=lastYear>0?lastYear+1:new Date().getFullYear()+1;
+  const tr=document.createElement('tr');
+  tr.innerHTML=`
+    <td><input class="yp-year" type="number" value="${nextYear}" style="width:68px;font-size:.78rem;border:1px solid var(--border);border-radius:4px;background:var(--surface);color:var(--text);padding:.2rem .3rem" oninput="updateYPTotal(this)"></td>
+    <td><input class="yp-val" data-cat="personnel" type="number" placeholder="0" style="width:85px;padding:.2rem .35rem;border:1px solid var(--border);border-radius:4px;background:var(--surface);color:var(--text);font-size:.78rem" oninput="updateYPTotal(this)"></td>
+    ${cats.map(c=>`<td><input class="yp-val" data-cat="${c.id}" type="number" placeholder="0" style="width:85px;padding:.2rem .35rem;border:1px solid var(--border);border-radius:4px;background:var(--surface);color:var(--text);font-size:.78rem" oninput="updateYPTotal(this)"></td>`).join('')}
+    <td class="yp-total">—</td>
+    <td><button class="btn btn-g btn-xs" style="color:var(--red)" onclick="this.closest('tr').remove()" type="button">✕</button></td>`;
+  tbody.appendChild(tr);
+}
+
+function updateYPTotal(inp){
+  const row=inp.closest('tr');
+  if(!row) return;
+  const total=[...row.querySelectorAll('.yp-val')].reduce((s,i)=>s+(+i.value||0),0);
+  row.querySelector('.yp-total').textContent=total>0?fmt(total):'—';
+}
+
+function collectYearlyPlan(){
+  return [...document.querySelectorAll('#year-plan-container tbody tr')].map(row=>{
+    const year=+row.querySelector('.yp-year').value||0;
+    const obj={year};
+    row.querySelectorAll('.yp-val').forEach(i=>{ obj[i.dataset.cat]=+i.value||0; });
+    return obj;
+  }).filter(r=>r.year>0);
+}
+
+function saveBudget(){
+  const name=document.getElementById('b-name').value.trim();
+  if(!name){ alert('יש להזין שם תקציב'); return; }
+  const payments=[...document.querySelectorAll('.pay-row')].map(row=>({
+    id:uid(),
+    date:row.querySelector('.pr-date').value,
+    amountILS:+row.querySelector('.pr-amt').value||0,
+    note:row.querySelector('.pr-note').value
+  })).filter(p=>p.date&&p.amountILS);
+  const id=document.getElementById('b-id').value;
+  const existing=id?S.budgets.find(b=>b.id===id):null;
+  const budget={
+    id:id||uid(),
+    name,
+    archived:existing?!!existing.archived:false,
+    number:document.getElementById('b-number').value,
+    currency:document.getElementById('b-currency').value,
+    dollarRate:+document.getElementById('b-rate').value||3.65,
+    totalILS:+document.getElementById('b-total').value||0,
+    color:document.getElementById('b-color').value,
+    startDate:document.getElementById('b-start').value,
+    endDate:document.getElementById('b-end').value,
+    notes:document.getElementById('b-notes').value,
+    yearlyPlan:collectYearlyPlan(),
+    payments
+  };
+  if(id){
+    const idx=S.budgets.findIndex(b=>b.id===id);
+    if(idx>=0) S.budgets[idx]=budget;
+  } else {
+    S.budgets.push(budget);
+  }
+  save(); closeModal('modal-budget'); render(); toast('התקציב נשמר');
+}
+function deleteBudget(){
+  const id=document.getElementById('b-id').value;
+  if(!id||!confirm('למחוק תקציב זה?')) return;
+  S.budgets=S.budgets.filter(b=>b.id!==id);
+  save(); closeModal('modal-budget'); render(); toast('התקציב נמחק');
+}
+function toggleArchive(id){
+  const b=S.budgets.find(b=>b.id===id);
+  if(!b) return;
+  b.archived=!b.archived;
+  save(); render(); toast(b.archived?'התקציב הועבר לארכיון':'התקציב הופעל מחדש');
+}
+
+// ─── EMPLOYEE MODAL ───────────────────────────────────────────────────────────
+function openEmpModal(id){
+  document.getElementById('modal-emp-title').textContent=id?'ערוך עובד':'הוסף עובד';
+  document.getElementById('e-delete-btn').style.display=id?'inline-flex':'none';
+  if(id){
+    const emp=S.employees.find(e=>e.id===id);
+    document.getElementById('e-id').value=emp.id;
+    document.getElementById('e-name').value=emp.name;
+    document.getElementById('e-type').value=emp.type;
+    document.getElementById('e-monthly').value=emp.monthlyILS;
+    document.getElementById('e-active').value=emp.active?'true':'false';
+    renderAllocRows(emp.allocations||[]);
+  } else {
+    document.getElementById('e-id').value='';
+    ['e-name','e-monthly'].forEach(i=>document.getElementById(i).value='');
+    document.getElementById('e-type').value='student';
+    document.getElementById('e-active').value='true';
+    renderAllocRows([]);
+  }
+  document.getElementById('modal-emp').hidden=false;
+}
+function editEmp(id){ openEmpModal(id); }
+
+function renderAllocRows(allocs){
+  const budgetOptions=S.budgets.map(b=>`<option value="${b.id}">${b.name}</option>`).join('');
+  document.getElementById('alloc-rows').innerHTML=allocs.map((a,i)=>`
+    <div class="form-grid" style="margin-bottom:.5rem;background:var(--surface2);border-radius:var(--rs);padding:.6rem" id="ar-${a.id||i}">
+      <div class="fg"><label style="font-size:.68rem">תקציב</label>
+        <select class="ar-budget" style="font-size:.78rem">${S.budgets.map(b=>`<option value="${b.id}"${b.id===a.budgetId?' selected':''}>${b.name}</option>`).join('')}</select>
+      </div>
+      <div class="fg"><label style="font-size:.68rem">סכום ₪</label><input type="number" value="${a.amount}" class="ar-amt" placeholder="50000" style="font-size:.78rem"></div>
+      <div class="fg"><label style="font-size:.68rem">מ-תאריך</label><input type="date" value="${a.startDate||''}" class="ar-start" style="font-size:.78rem"></div>
+      <div class="fg"><label style="font-size:.68rem">עד תאריך</label><input type="date" value="${a.endDate||''}" class="ar-end" style="font-size:.78rem"></div>
+      <div class="fg fc"><label style="font-size:.68rem">הערה</label>
+        <div style="display:flex;gap:.4rem">
+          <input type="text" value="${a.note||''}" class="ar-note" placeholder="תקופה, מטרה..." style="font-size:.78rem;flex:1">
+          <button class="btn btn-g btn-xs" onclick="this.closest('.form-grid').remove()" style="color:var(--red);flex-shrink:0">✕ הסר</button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+function addAllocRow(){
+  const div=document.createElement('div');
+  div.className='form-grid';
+  div.style.cssText='margin-bottom:.5rem;background:var(--surface2);border-radius:var(--rs);padding:.6rem';
+  div.innerHTML=`
+    <div class="fg"><label style="font-size:.68rem">תקציב</label>
+      <select class="ar-budget" style="font-size:.78rem">${S.budgets.map(b=>`<option value="${b.id}">${b.name}</option>`).join('')}</select>
+    </div>
+    <div class="fg"><label style="font-size:.68rem">סכום ₪</label><input type="number" class="ar-amt" placeholder="50000" style="font-size:.78rem"></div>
+    <div class="fg"><label style="font-size:.68rem">מ-תאריך</label><input type="date" class="ar-start" style="font-size:.78rem"></div>
+    <div class="fg"><label style="font-size:.68rem">עד תאריך</label><input type="date" class="ar-end" style="font-size:.78rem"></div>
+    <div class="fg fc"><label style="font-size:.68rem">הערה</label>
+      <div style="display:flex;gap:.4rem">
+        <input type="text" class="ar-note" placeholder="תקופה, מטרה..." style="font-size:.78rem;flex:1">
+        <button class="btn btn-g btn-xs" onclick="this.closest('.form-grid').remove()" style="color:var(--red);flex-shrink:0">✕ הסר</button>
+      </div>
+    </div>`;
+  document.getElementById('alloc-rows').appendChild(div);
+}
+
+function saveEmp(){
+  const name=document.getElementById('e-name').value.trim();
+  if(!name){ alert('יש להזין שם'); return; }
+  const allocs=[...document.getElementById('alloc-rows').querySelectorAll('.form-grid')].map(row=>({
+    id:uid(),
+    budgetId:row.querySelector('.ar-budget')?.value||'',
+    amount:+row.querySelector('.ar-amt')?.value||0,
+    startDate:row.querySelector('.ar-start')?.value||'',
+    endDate:row.querySelector('.ar-end')?.value||'',
+    note:row.querySelector('.ar-note')?.value||''
+  })).filter(a=>a.budgetId&&a.amount);
+  const id=document.getElementById('e-id').value;
+  const emp={
+    id:id||uid(), name,
+    type:document.getElementById('e-type').value,
+    monthlyILS:+document.getElementById('e-monthly').value||0,
+    active:document.getElementById('e-active').value==='true',
+    allocations:allocs
+  };
+  if(id){ const i=S.employees.findIndex(e=>e.id===id); if(i>=0) S.employees[i]=emp; }
+  else S.employees.push(emp);
+  save(); closeModal('modal-emp'); render(); toast('העובד נשמר');
+}
+function deleteEmp(){
+  const id=document.getElementById('e-id').value;
+  if(!id||!confirm('למחוק עובד זה?')) return;
+  S.employees=S.employees.filter(e=>e.id!==id);
+  save(); closeModal('modal-emp'); render(); toast('העובד נמחק');
+}
+
+// ─── EXPENSE MODAL ────────────────────────────────────────────────────────────
+
+// ─── SETTINGS ─────────────────────────────────────────────────────────────────
+function renderSettings(){
+  document.getElementById('s-lab-name').value=S.settings.labName||'';
+  document.getElementById('s-dollar-rate').value=S.settings.dollarRate||3.65;
+  renderCatList();
+}
+function saveSettingsNow(){
+  S.settings.labName=document.getElementById('s-lab-name').value.trim()||S.settings.labName;
+  S.settings.dollarRate=+document.getElementById('s-dollar-rate').value||S.settings.dollarRate;
+  save(); render(); toast('ההגדרות נשמרו');
+}
+function renderCatList(){
+  const cats=getCats();
+  document.getElementById('cat-list').innerHTML=cats.length?cats.map(c=>`
+    <div style="display:flex;align-items:center;gap:.5rem;padding:.4rem 0;border-bottom:1px solid var(--border)">
+      <span class="cat-dot" style="background:${c.color};width:14px;height:14px;border-radius:3px;flex-shrink:0"></span>
+      <span class="fw6 fs" style="flex:1">${c.label}</span>
+      <button class="btn btn-g btn-xs" onclick="openCatModal('${c.id}')">✏️ ערוך</button>
+      <button class="btn btn-xs" style="color:var(--red);background:var(--red)15;border-color:var(--red)30" onclick="deleteCat('${c.id}')">✕</button>
+    </div>`).join(''):'<div class="empty fxs t3">אין קטגוריות הוצאה</div>';
+}
+function openCatModal(id){
+  document.getElementById('modal-cat-title').textContent=id?'ערוך קטגוריה':'קטגוריה חדשה';
+  document.getElementById('cat-modal-id').value=id||'';
+  if(id){
+    const c=getCats().find(x=>x.id===id)||{};
+    document.getElementById('cat-modal-label').value=c.label||'';
+    document.getElementById('cat-modal-color').value=c.color||'#64748b';
+  } else {
+    document.getElementById('cat-modal-label').value='';
+    document.getElementById('cat-modal-color').value='#64748b';
+  }
+  document.getElementById('modal-cat').hidden=false;
+}
+function saveCat(){
+  const id=document.getElementById('cat-modal-id').value;
+  const label=document.getElementById('cat-modal-label').value.trim();
+  const color=document.getElementById('cat-modal-color').value;
+  if(!label){ alert('יש להזין שם קטגוריה'); return; }
+  if(!S.settings.expenseCategories) S.settings.expenseCategories=[];
+  if(id){
+    const c=S.settings.expenseCategories.find(x=>x.id===id);
+    if(c){ c.label=label; c.color=color; }
+  } else {
+    const newId='cat_'+Date.now();
+    S.settings.expenseCategories.push({id:newId,label,color});
+  }
+  save(); closeModal('modal-cat'); renderCatList(); toast('הקטגוריה נשמרה');
+}
+function deleteCat(id){
+  const inUse=S.expenses.some(e=>{
+    const legacyMap={'equipment_fixed':'fixed_assets','equipment_variable':'equipment','field':'field','other':'other'};
+    return (legacyMap[e.category]||e.category)===id;
+  });
+  if(inUse&&!confirm('קטגוריה זו בשימוש בהוצאות. להמשיך ולמחוק?')) return;
+  S.settings.expenseCategories=(S.settings.expenseCategories||[]).filter(c=>c.id!==id);
+  save(); renderCatList(); toast('הקטגוריה נמחקה');
+}
+
+function openExpModal(id){
+  const exSel=document.getElementById('ex-budget');
+  exSel.innerHTML='<option value="">-- בחר תקציב --</option>'+S.budgets.map(b=>`<option value="${b.id}">${b.name}</option>`).join('');
+  document.getElementById('modal-exp-title').textContent=id?'ערוך הוצאה':'הוסף הוצאה';
+  document.getElementById('ex-delete-btn').style.display=id?'inline-flex':'none';
+  // Populate dynamic category select
+  const catSel=document.getElementById('ex-cat');
+  const cats=getCats();
+  catSel.innerHTML=cats.map(c=>`<option value="${c.id}">${c.label}</option>`).join('');
+  const legacyMap={'equipment_fixed':'fixed_assets','equipment_variable':'equipment','field':'field','other':'other'};
+  if(id){
+    const e=S.expenses.find(ex=>ex.id===id);
+    document.getElementById('ex-id').value=e.id;
+    document.getElementById('ex-date').value=e.date;
+    document.getElementById('ex-desc').value=e.description;
+    document.getElementById('ex-amount').value=e.amountILS;
+    exSel.value=e.budgetId;
+    const catVal=legacyMap[e.category]||e.category;
+    catSel.value=catVal;
+    if(!catSel.value&&cats.length) catSel.value=cats[0].id;
+  } else {
+    document.getElementById('ex-id').value='';
+    document.getElementById('ex-date').value=new Date().toISOString().slice(0,10);
+    ['ex-desc','ex-amount'].forEach(i=>document.getElementById(i).value='');
+    exSel.value='';
+    if(cats.length) catSel.value=cats[0].id;
+  }
+  document.getElementById('modal-exp').hidden=false;
+}
+function editExp(id){ openExpModal(id); }
+
+function saveExp(){
+  const date=document.getElementById('ex-date').value;
+  const desc=document.getElementById('ex-desc').value.trim();
+  const amount=+document.getElementById('ex-amount').value;
+  const budgetId=document.getElementById('ex-budget').value;
+  if(!date||!desc||!amount||!budgetId){ alert('יש למלא כל השדות'); return; }
+  const id=document.getElementById('ex-id').value;
+  const exp={id:id||uid(),date,description:desc,amountILS:amount,budgetId,category:document.getElementById('ex-cat').value};
+  if(id){ const i=S.expenses.findIndex(e=>e.id===id); if(i>=0) S.expenses[i]=exp; }
+  else S.expenses.push(exp);
+  save(); closeModal('modal-exp'); render(); toast('ההוצאה נשמרה');
+}
+function deleteExp(){
+  const id=document.getElementById('ex-id').value;
+  if(!id||!confirm('למחוק הוצאה זו?')) return;
+  S.expenses=S.expenses.filter(e=>e.id!==id);
+  save(); closeModal('modal-exp'); render(); toast('ההוצאה נמחקה');
+}
+
+// ─── LAB MODAL ────────────────────────────────────────────────────────────────
+function openLabModal(id){
+  document.getElementById('modal-lab-title').textContent=id?'ערוך מעבדה':'הוסף מעבדה';
+  document.getElementById('lab-delete-btn').style.display=id?'inline-flex':'none';
+  if(id){
+    const lab=S.interLab.find(l=>l.id===id);
+    document.getElementById('lab-id').value=lab.id;
+    document.getElementById('lab-name').value=lab.labName;
+  } else {
+    document.getElementById('lab-id').value='';
+    document.getElementById('lab-name').value='';
+  }
+  document.getElementById('modal-lab').hidden=false;
+}
+function saveLab(){
+  const name=document.getElementById('lab-name').value.trim();
+  if(!name){ alert('יש להזין שם מעבדה'); return; }
+  const id=document.getElementById('lab-id').value;
+  if(id){
+    const lab=S.interLab.find(l=>l.id===id);
+    if(lab) lab.labName=name;
+  } else {
+    S.interLab.push({id:uid(),labName:name,iOwe:[],theyOwe:[]});
+  }
+  save(); closeModal('modal-lab'); render(); toast('המעבדה נשמרה');
+}
+function deleteLab(){
+  const id=document.getElementById('lab-id').value;
+  if(!id||!confirm('למחוק מעבדה זו?')) return;
+  S.interLab=S.interLab.filter(l=>l.id!==id);
+  if(activeLab===id){ activeLab=null; }
+  save(); closeModal('modal-lab'); render(); toast('המעבדה נמחקה');
+}
+
+// ─── DEBT MODAL ───────────────────────────────────────────────────────────────
+function openDebtModal(labId,dir,debtId){
+  document.getElementById('debt-lab-id').value=labId;
+  document.getElementById('debt-dir').value=dir;
+  document.getElementById('debt-id').value=debtId||'';
+  document.getElementById('modal-debt-title').textContent=debtId?'ערוך רשומה':(dir==='iOwe'?'הוסף חוב שלי':'הוסף חוב שלהם');
+  document.getElementById('debt-delete-btn').style.display=debtId?'inline-flex':'none';
+  if(debtId){
+    const lab=S.interLab.find(l=>l.id===labId);
+    const debt=lab[dir].find(d=>d.id===debtId);
+    document.getElementById('debt-desc').value=debt.description;
+    document.getElementById('debt-date').value=debt.date||'';
+    document.getElementById('debt-amount').value=debt.amount;
+  } else {
+    document.getElementById('debt-desc').value='';
+    document.getElementById('debt-date').value='';
+    document.getElementById('debt-amount').value='';
+  }
+  document.getElementById('modal-debt').hidden=false;
+}
+function editDebt(labId,dir,debtId){ openDebtModal(labId,dir,debtId); }
+
+function saveDebt(){
+  const labId=document.getElementById('debt-lab-id').value;
+  const dir=document.getElementById('debt-dir').value;
+  const debtId=document.getElementById('debt-id').value;
+  const desc=document.getElementById('debt-desc').value.trim();
+  const amount=+document.getElementById('debt-amount').value;
+  if(!desc||!amount){ alert('יש למלא תיאור וסכום'); return; }
+  const lab=S.interLab.find(l=>l.id===labId);
+  if(!lab) return;
+  const item={id:debtId||uid(),description:desc,date:document.getElementById('debt-date').value,amount};
+  if(debtId){ const i=lab[dir].findIndex(d=>d.id===debtId); if(i>=0) lab[dir][i]=item; }
+  else lab[dir].push(item);
+  save(); closeModal('modal-debt'); renderInterLab(); toast('הרשומה נשמרה');
+}
+function deleteDebt(){
+  const labId=document.getElementById('debt-lab-id').value;
+  const dir=document.getElementById('debt-dir').value;
+  const id=document.getElementById('debt-id').value;
+  if(!id||!confirm('למחוק רשומה זו?')) return;
+  const lab=S.interLab.find(l=>l.id===labId);
+  if(lab) lab[dir]=lab[dir].filter(d=>d.id!==id);
+  save(); closeModal('modal-debt'); renderInterLab(); toast('הרשומה נמחקה');
+}
+
+// ─── EXPORT / IMPORT ─────────────────────────────────────────────────────────
+function switchExportTab(tab,el){
+  document.querySelectorAll('#modal-export .stab').forEach(s=>s.classList.remove('active'));
+  el.classList.add('active');
+  ['export','import','report','html'].forEach(t=>{ const d=document.getElementById('etab-'+t); if(d) d.style.display=t===tab?'':'none'; });
+  if(tab==='export'){
+    document.getElementById('export-data').value=JSON.stringify(S,null,2);
+  }
+  if(tab==='report'){
+    document.getElementById('report-data').value=generateReport();
+  }
+  if(tab==='html'){
+    const isLocal = location.protocol==='file:';
+    const artTip=document.getElementById('html-tip-artifact');
+    const locTip=document.getElementById('html-tip-local');
+    if(artTip) artTip.style.display=isLocal?'none':'';
+    if(locTip) locTip.style.display=isLocal?'':'none';
+    document.getElementById('html-data').value='';
+  }
+}
+function generateSavedHTML(){
+  // Returns a clean copy of this HTML file (no inline data — data lives in Supabase).
+  // Useful when you want to export an updated version of the code from Claude
+  // and replace index.html on GitHub/Vercel without losing database data.
+  const src='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
+  return src;
+}
+function generateAndCopyHTML(){
+  const ta=document.getElementById('html-data');
+  const cfm=document.getElementById('copy-html-confirm');
+  const gen=document.getElementById('html-generating');
+  if(gen) gen.style.display='';
+  ta.value='';
+  try{
+    const html=generateSavedHTML();
+    ta.value=html;
+    navigator.clipboard.writeText(html).then(()=>{
+      if(cfm){cfm.style.opacity='1';setTimeout(()=>cfm.style.opacity='0',4000);}
+    }).catch(()=>{
+      ta.select();try{document.execCommand('copy');}catch(e){}
+      if(cfm){cfm.style.opacity='1';setTimeout(()=>cfm.style.opacity='0',4000);}
+    });
+  }catch(e){
+    ta.value='שגיאה: '+e.message+'\nנסה לייצא כ-JSON (כרטיסיית "ייצוא") ולייבא בפתיחה הבאה.';
+  }
+  if(gen) gen.style.display='none';
+}
+function saveHTMLFile(newCopy){
+  const gen=document.getElementById('html-generating');
+  const ta=document.getElementById('html-data');
+  if(gen) gen.style.display='';
+  try{
+    const html=generateSavedHTML();
+    if(ta) ta.value=html;
+    const labName=(S.settings&&S.settings.labName?S.settings.labName:'תקציב_מעבדה').replace(/[\s/\\:*?"<>|]+/g,'_');
+    const filename=newCopy
+      ? labName+'_'+new Date().toISOString().slice(0,10)+'.html'
+      : labName+'.html';
+    const blob=new Blob([html],{type:'text/html;charset=utf-8'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url; a.download=filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(()=>URL.revokeObjectURL(url),2000);
+    toast('הקובץ נשמר: '+filename);
+  }catch(e){
+    if(ta) ta.value='שגיאה: '+e.message;
+    toast('שגיאה בשמירה — נסה "העתק HTML"');
+  }
+  if(gen) gen.style.display='none';
+}
+function openExportModal(){
+  document.getElementById('export-data').value=JSON.stringify(S,null,2);
+  document.getElementById('modal-export').hidden=false;
+}
+function copyExportData(){
+  const txt=document.getElementById('export-data').value;
+  const confirm=document.getElementById('copy-confirm');
+  navigator.clipboard.writeText(txt).then(()=>{
+    confirm.style.opacity='1'; setTimeout(()=>confirm.style.opacity='0',2000);
+  }).catch(()=>{
+    document.getElementById('export-data').select();
+    try{document.execCommand('copy');}catch(e){}
+    confirm.style.opacity='1'; setTimeout(()=>confirm.style.opacity='0',2000);
+  });
+}
+function copyReport(){
+  const txt=document.getElementById('report-data').value;
+  const confirm=document.getElementById('copy-report-confirm');
+  navigator.clipboard.writeText(txt).then(()=>{
+    confirm.style.opacity='1'; setTimeout(()=>confirm.style.opacity='0',2000);
+  }).catch(()=>{ document.getElementById('report-data').select(); try{document.execCommand('copy');}catch(e){} });
+}
+function doImport(){
+  const txt=document.getElementById('import-data').value.trim();
+  if(!txt){ alert('אין נתונים להייבוא'); return; }
+  try{
+    const parsed=JSON.parse(txt);
+    if(!parsed.budgets||!parsed.employees){ alert('פורמט JSON שגוי'); return; }
+    if(!confirm('פעולה זו תחליף את כל הנתונים הנוכחיים. להמשיך?')) return;
+    S=parsed;
+    save(); closeModal('modal-export'); render(); toast('הנתונים יובאו בהצלחה');
+  }catch(e){ alert('שגיאה בפענוח JSON: '+e.message); }
+}
+function generateReport(){
+  const d=asOf();
+  const periodLabel = filterMode==='range'&&fromDate
+    ? 'טווח: '+fmtDate(fromDate.toISOString().slice(0,10))+' — '+fmtDate(asOfDate.toISOString().slice(0,10))
+    : 'נכון ל-'+fmtDate(asOfDate.toISOString().slice(0,10));
+  const ts=allBudgetsStats();
+  let lines=[
+    'דוח תקציב מעבדה — '+periodLabel,
+    '='.repeat(50),
+    '',
+    'סיכום כולל (תקציבים פעילים):',
+    '  סה"כ התקבל:  '+fmt(ts.totalReceived),
+    '  ציוד והוצאות: '+fmt(ts.totalExpenses),
+    '  כוח אדם:     '+fmt(ts.totalPersonnel),
+    '  יתרה:        '+fmt(ts.balance),
+    '',
+    'פירוט לפי תקציב:',
+    '-'.repeat(40),
+  ];
+  S.budgets.filter(b=>!b.archived).forEach(b=>{
+    const s=budgetStats(b,d);
+    lines.push('');
+    lines.push('['+b.name+'] '+b.number);
+    lines.push('  סה"כ מתוכנן: '+fmt(b.totalILS));
+    lines.push('  התקבל:       '+fmt(s.received));
+    lines.push('  מחויב:       '+fmt(s.committed));
+    lines.push('  יתרה:        '+(s.balance>=0?'+':'')+fmt(s.balance));
+  });
+  if(S.budgets.some(b=>b.archived)){
+    lines.push('');
+    lines.push('ארכיון ('+S.budgets.filter(b=>b.archived).length+' תקציבים — אינם בחישוב):');
+    S.budgets.filter(b=>b.archived).forEach(b=>lines.push('  [ארכיון] '+b.name+' '+b.number));
+  }
+  lines.push('');
+  lines.push('עובדים ומחקרנים:');
+  lines.push('-'.repeat(40));
+  S.employees.forEach(emp=>{
+    const allocs=emp.allocations.filter(a=>onOrBefore(a.startDate,d));
+    const total=allocs.reduce((s,a)=>s+a.amount,0);
+    lines.push('  '+emp.name+' ('+typeLabel(emp.type)+')'+(!emp.active?' [לא פעיל]':'')+' — מחויב: '+fmt(total));
+  });
+  return lines.join('\n');
+}
+
+// ─── MODAL HELPERS ────────────────────────────────────────────────────────────
+function closeModal(id){ document.getElementById(id).hidden=true; }
+document.addEventListener('click',e=>{
+  if(e.target.classList.contains('moverlay')) e.target.hidden=true;
+});
+
+// ─── TOAST ────────────────────────────────────────────────────────────────────
+let toastTimer;
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.hidden=false;
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.hidden=true,2500);
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+// Surface any uncaught JS errors as toasts so they're visible in the artifact viewer
+window.onerror=function(msg,_src,_line,_col,err){
+  toast('⚠️ שגיאה: '+(err&&err.message||msg));
+  return false;
+};
+window.addEventListener('unhandledrejection',function(e){
+  toast('⚠️ שגיאה אסינכרונית: '+(e.reason&&e.reason.message||String(e.reason)));
+});
+
+// Initialize date period
+setPeriod('2027-12-31');
+const cd=document.getElementById('custom-date');
+if(cd) cd.value=asOfDate.toISOString().slice(0,10);
+updateAsofDisplay();
+
+// Show login screen immediately; onAuthStateChange above handles the rest.
+// If Supabase credentials haven't been filled in yet, show a clear message.
+if(SUPABASE_URL==='YOUR_SUPABASE_URL_HERE'){
+  document.getElementById('login-screen').style.display='flex';
+  const errEl=document.getElementById('login-error');
+  if(errEl){
+    errEl.textContent='⚙️ יש להגדיר SUPABASE_URL ו-SUPABASE_ANON_KEY בקוד לפני השימוש.';
+    errEl.hidden=false;
+    errEl.style.color='#d97706';
+  }
+} else {
+  showLoginScreen(); // will be hidden by onAuthStateChange if session exists
+}
+</script>
