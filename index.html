@@ -3,7 +3,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800;900&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.7/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.min.js"></script>
 
 <style>
 /* ===== LAYOUT: RTL Hebrew, top-tab nav, responsive grid ===== */
@@ -1045,36 +1045,46 @@ function save(){
 
 async function _doSave(){
   if(_saving){ _saveQueued=true; return; }
+  if(!_currentUser){ console.warn('_doSave: no user'); return; }
   _saving=true; updateSyncStatus('saving');
+  console.log('[save] starting upsert, version=',_dbVersion);
   try{
-    // Race: RPC call vs 12-second timeout
-    const rpcCall = _sb.rpc('save_lab_state',{p_state_data:S, p_expected_version:_dbVersion});
-    const timeoutP = new Promise((_,rej)=>setTimeout(()=>rej(new Error('NO_RESPONSE')),12000));
-    const {data,error} = await Promise.race([rpcCall, timeoutP]);
-    if(error) throw error;
-    if(data && data.error==='conflict'){
-      _conflictData = data.server_state||null;
-      updateSyncStatus('conflict');
-      document.getElementById('conflict-banner').hidden=false;
-      return;
-    }
-    if(data && data.error==='not_authenticated'){
-      throw new Error('פג תוקף החיבור — רענן את הדף');
-    }
-    if(!data || !data.version){
-      console.warn('_doSave unexpected response:',data);
-      throw new Error('תשובה לא צפויה מהשרת');
-    }
+    const withTimeout=(p,ms)=>Promise.race([p,
+      new Promise((_,rej)=>setTimeout(()=>rej(new Error('NO_RESPONSE')),ms))]);
+
+    // Get current session token for raw-fetch fallback
+    const sessionRes = await withTimeout(_sb.auth.getSession(), 10000);
+    const token = sessionRes?.data?.session?.access_token;
+    if(!token) throw new Error('פג תוקף החיבור — רענן את הדף');
+    console.log('[save] got token, doing upsert');
+
+    // Direct UPSERT — no RPC function needed
+    const newVersion = _dbVersion + 1;
+    const {data,error} = await withTimeout(
+      _sb.from('lab_state')
+        .upsert({
+          user_id: _currentUser.id,
+          state_data: S,
+          version: newVersion,
+          updated_at: new Date().toISOString()
+        },{onConflict:'user_id'})
+        .select('version')
+        .single(),
+      20000
+    );
+    if(error){ console.error('[save] upsert error',error); throw error; }
+    if(!data || !data.version) throw new Error('תשובה לא צפויה מהשרת');
     _dbVersion=data.version;
+    console.log('[save] saved OK, version=',_dbVersion);
     updateSyncStatus('synced');
   }catch(e){
-    console.error('_doSave',e);
+    console.error('[save] _doSave failed',e);
     updateSyncStatus('error');
     const msg = e&&e.message||'שגיאה לא ידועה';
     if(msg==='NO_RESPONSE'){
-      toast('⚠️ Supabase לא מגיב — בדוק שהפרויקט פעיל ב-app.supabase.com');
+      toast('⚠️ הבקשה לא הגיעה לשרת — בדוק חיבור אינטרנט');
     } else {
-      toast('⚠️ שגיאת שמירה: '+msg.slice(0,150));
+      toast('⚠️ שגיאת שמירה: '+msg.slice(0,200));
     }
   }finally{
     _saving=false;
