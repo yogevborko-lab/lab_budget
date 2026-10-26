@@ -924,6 +924,7 @@ const SUPABASE_ANON_KEY = 'sb_publishable_9O8lfkrlGipx2yXfCOunOA_h2WWJbyz';
 let _sb = null;
 
 let _currentUser  = null;
+let _accessToken  = null;  // JWT stored at login; used for raw-fetch saves
 let _dbVersion    = 0;
 let _saveTimer    = null;
 let _saving       = false;
@@ -1047,37 +1048,55 @@ async function _doSave(){
   if(_saving){ _saveQueued=true; return; }
   if(!_currentUser){ console.warn('_doSave: no user'); return; }
   _saving=true; updateSyncStatus('saving');
-  console.log('[save] starting upsert, version=',_dbVersion);
+  console.log('[save] starting raw-fetch upsert, version=',_dbVersion);
   try{
-    const withTimeout=(p,ms)=>Promise.race([p,
-      new Promise((_,rej)=>setTimeout(()=>rej(new Error('NO_RESPONSE')),ms))]);
+    if(!_accessToken) throw new Error('פג תוקף החיבור — רענן את הדף');
 
-    // Direct UPSERT — the _sb client uses its cached session automatically.
-    // No getSession() call needed (that makes a network request that can hang).
+    // Use raw fetch — bypasses Supabase JS client's internal getSession() calls
+    // which hang on some networks. The JWT token was captured at login time.
     const newVersion = _dbVersion + 1;
-    console.log('[save] sending upsert to Supabase...');
-    const {data,error} = await withTimeout(
-      _sb.from('lab_state')
-        .upsert({
+    const url = SUPABASE_URL.trim().replace(/\/+$/,'')+'/rest/v1/lab_state';
+    console.log('[save] POST',url);
+
+    const controller = new AbortController();
+    const tid = setTimeout(()=>controller.abort(),20000);
+    let resp;
+    try{
+      resp = await fetch(url,{
+        method:'POST',
+        signal: controller.signal,
+        headers:{
+          'apikey': SUPABASE_ANON_KEY.trim(),
+          'Authorization': 'Bearer '+_accessToken,
+          'Content-Type': 'application/json',
+          'Prefer': 'resolution=merge-duplicates,return=representation'
+        },
+        body: JSON.stringify({
           user_id: _currentUser.id,
           state_data: S,
           version: newVersion,
           updated_at: new Date().toISOString()
-        },{onConflict:'user_id'})
-        .select('version')
-        .single(),
-      20000
-    );
-    if(error){ console.error('[save] upsert error',error); throw error; }
-    if(!data || !data.version) throw new Error('תשובה לא צפויה מהשרת');
-    _dbVersion=data.version;
+        })
+      });
+    }finally{ clearTimeout(tid); }
+
+    if(!resp.ok){
+      const txt = await resp.text().catch(()=>'');
+      console.error('[save] HTTP',resp.status,txt);
+      if(resp.status===401) throw new Error('פג תוקף החיבור — רענן את הדף');
+      throw new Error('HTTP '+resp.status+': '+txt.slice(0,120));
+    }
+    const rows = await resp.json();
+    const row = Array.isArray(rows)?rows[0]:rows;
+    if(!row||!row.version) throw new Error('תשובה לא צפויה מהשרת');
+    _dbVersion=row.version;
     console.log('[save] saved OK, version=',_dbVersion);
     updateSyncStatus('synced');
   }catch(e){
     console.error('[save] _doSave failed',e);
     updateSyncStatus('error');
     const msg = e&&e.message||'שגיאה לא ידועה';
-    if(msg==='NO_RESPONSE'){
+    if(e&&e.name==='AbortError'){
       toast('⚠️ הבקשה לא הגיעה לשרת — בדוק חיבור אינטרנט');
     } else {
       toast('⚠️ שגיאת שמירה: '+msg.slice(0,200));
@@ -1150,6 +1169,7 @@ function initSupabase(){
 
   _sb.auth.onAuthStateChange(async(event,session)=>{
     _currentUser=session?.user||null;
+    _accessToken=session?.access_token||null;  // store JWT for raw-fetch saves
     const emailEl=document.getElementById('user-email-display');
     if(emailEl) emailEl.textContent=_currentUser?.email||'';
     if(_currentUser){
