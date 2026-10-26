@@ -906,7 +906,7 @@ const EXAMPLE_DATA = {
 };
 
 // ─── STATE ───────────────────────────────────────────────────────────────────
-let S = {};
+let S = {budgets:[],employees:[],expenses:[],interLab:[],settings:{expenseCategories:[],dollarRate:3.65,labName:''}};
 let asOfDate = new Date('2027-12-31');
 let fromDate = null;
 let filterMode = 'asof'; // 'asof' | 'range'
@@ -1046,10 +1046,13 @@ function save(){
 async function _doSave(){
   if(_saving){ _saveQueued=true; return; }
   _saving=true; updateSyncStatus('saving');
+  const abortCtrl=new AbortController();
+  const abortTimer=setTimeout(()=>abortCtrl.abort(),15000);
   try{
-    const rpcCall=_sb.rpc('save_lab_state',{p_state_data:S, p_expected_version:_dbVersion});
-    const timeoutP=new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout after 15s')),15000));
-    const {data,error}=await Promise.race([rpcCall, timeoutP]);
+    const {data,error}=await _sb.rpc('save_lab_state',{
+      p_state_data:S, p_expected_version:_dbVersion
+    },{signal:abortCtrl.signal});
+    clearTimeout(abortTimer);
     if(error) throw error;
     if(data && data.error==='conflict'){
       _conflictData = data.server_state||null;
@@ -1057,12 +1060,22 @@ async function _doSave(){
       document.getElementById('conflict-banner').hidden=false;
       return;
     }
+    if(!data || !data.version){
+      throw new Error('הפונקציה save_lab_state לא נמצאה — יש להריץ את supabase-setup.sql');
+    }
     _dbVersion=data.version;
     updateSyncStatus('synced');
   }catch(e){
+    clearTimeout(abortTimer);
     console.error('_doSave',e);
     updateSyncStatus('error');
-    toast('⚠️ שגיאת שמירה — הנתונים נשמרו מקומית בלבד');
+    const isAbort=e&&(e.name==='AbortError'||String(e.message).includes('abort')||String(e.message).includes('cancel'));
+    if(isAbort){
+      toast('⚠️ אין תגובה מ-Supabase — בדוק שהרצת את supabase-setup.sql ושהפרויקט פעיל');
+    } else {
+      const msg=e&&(e.message||e.details||e.hint||JSON.stringify(e))||'שגיאה לא ידועה';
+      toast('⚠️ שגיאת שמירה: '+msg.slice(0,150));
+    }
   }finally{
     _saving=false;
     if(_saveQueued){ _saveQueued=false; _doSave(); }
@@ -1149,12 +1162,12 @@ const uid = () => Math.random().toString(36).slice(2,9);
 function catLabel(c){
   const legacy={'equipment_fixed':'ציוד קבוע','equipment_variable':'ציוד','field':'שדה','personnel':'כוח אדם','other':'אחר'};
   if(legacy[c]) return legacy[c];
-  const found=(S.settings.expenseCategories||[]).find(x=>x.id===c);
+  const found=((S.settings&&S.settings.expenseCategories)||[]).find(x=>x.id===c);
   return found?found.label:c;
 }
 function catColor(c){
   if(c==='personnel') return 'var(--primary)';
-  const found=(S.settings.expenseCategories||[]).find(x=>x.id===c);
+  const found=((S.settings&&S.settings.expenseCategories)||[]).find(x=>x.id===c);
   return found?found.color:'#64748b';
 }
 const typeLabel = t => ({'student':'סטודנט/ית','researcher':'חוקר/ת','employee':'עובד/ת'}[t]||t);
@@ -1304,6 +1317,7 @@ function navForward(){
   _applyView(viewHistory[historyPos]);
 }
 function render(){
+  if(!S.settings) _migrate(S); // guard: ensures settings always exists before render
   try{
     const asofStr = '· נכון ל-'+fmtDate(asOfDate.toISOString().slice(0,10));
     if(currentView==='dashboard') renderDashboard();
@@ -1960,7 +1974,7 @@ function addPaymentRow(){
 }
 
 // ─── YEARLY PLAN ─────────────────────────────────────────────────────────────
-function getCats(){ return S.settings.expenseCategories||[]; }
+function getCats(){ return (S.settings&&S.settings.expenseCategories)||[]; }
 
 function renderYearPlan(yearlyPlan){
   const cats=getCats();
@@ -2171,8 +2185,8 @@ function deleteEmp(){
 
 // ─── SETTINGS ─────────────────────────────────────────────────────────────────
 function renderSettings(){
-  document.getElementById('s-lab-name').value=S.settings.labName||'';
-  document.getElementById('s-dollar-rate').value=S.settings.dollarRate||3.65;
+  document.getElementById('s-lab-name').value=(S.settings&&S.settings.labName)||'';
+  document.getElementById('s-dollar-rate').value=(S.settings&&S.settings.dollarRate)||3.65;
   renderCatList();
 }
 function saveSettingsNow(){
