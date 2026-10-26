@@ -1046,13 +1046,11 @@ function save(){
 async function _doSave(){
   if(_saving){ _saveQueued=true; return; }
   _saving=true; updateSyncStatus('saving');
-  const abortCtrl=new AbortController();
-  const abortTimer=setTimeout(()=>abortCtrl.abort(),15000);
   try{
-    const {data,error}=await _sb.rpc('save_lab_state',{
-      p_state_data:S, p_expected_version:_dbVersion
-    },{signal:abortCtrl.signal});
-    clearTimeout(abortTimer);
+    // Race: RPC call vs 12-second timeout
+    const rpcCall = _sb.rpc('save_lab_state',{p_state_data:S, p_expected_version:_dbVersion});
+    const timeoutP = new Promise((_,rej)=>setTimeout(()=>rej(new Error('NO_RESPONSE')),12000));
+    const {data,error} = await Promise.race([rpcCall, timeoutP]);
     if(error) throw error;
     if(data && data.error==='conflict'){
       _conflictData = data.server_state||null;
@@ -1060,20 +1058,22 @@ async function _doSave(){
       document.getElementById('conflict-banner').hidden=false;
       return;
     }
+    if(data && data.error==='not_authenticated'){
+      throw new Error('פג תוקף החיבור — רענן את הדף');
+    }
     if(!data || !data.version){
-      throw new Error('הפונקציה save_lab_state לא נמצאה — יש להריץ את supabase-setup.sql');
+      console.warn('_doSave unexpected response:',data);
+      throw new Error('תשובה לא צפויה מהשרת');
     }
     _dbVersion=data.version;
     updateSyncStatus('synced');
   }catch(e){
-    clearTimeout(abortTimer);
     console.error('_doSave',e);
     updateSyncStatus('error');
-    const isAbort=e&&(e.name==='AbortError'||String(e.message).includes('abort')||String(e.message).includes('cancel'));
-    if(isAbort){
-      toast('⚠️ אין תגובה מ-Supabase — בדוק שהרצת את supabase-setup.sql ושהפרויקט פעיל');
+    const msg = e&&e.message||'שגיאה לא ידועה';
+    if(msg==='NO_RESPONSE'){
+      toast('⚠️ Supabase לא מגיב — בדוק שהפרויקט פעיל ב-app.supabase.com');
     } else {
-      const msg=e&&(e.message||e.details||e.hint||JSON.stringify(e))||'שגיאה לא ידועה';
       toast('⚠️ שגיאת שמירה: '+msg.slice(0,150));
     }
   }finally{
