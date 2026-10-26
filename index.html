@@ -352,6 +352,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--primary)
 :root[data-theme="dark"] .login-error{background:#3b0000;border-color:#7f1d1d;color:#fca5a5}
 
 /* CONFLICT BANNER */
+#conflict-banner[hidden]{display:none!important}
 #conflict-banner{
   position:fixed;top:0;left:0;right:0;z-index:998;
   background:#dc3545;color:white;text-align:center;
@@ -364,6 +365,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--primary)
 .user-info{font-size:.65rem;color:rgba(255,255,255,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px;display:inline-block;vertical-align:middle}
 
 /* FIRST-USE MODAL */
+#first-use-overlay[hidden]{display:none!important}
 #first-use-overlay{
   position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.45);
   display:flex;align-items:center;justify-content:center;padding:1rem;
@@ -903,7 +905,9 @@ let chartAnnual = null, chartDonut = null;
 // RLS (Row Level Security) ensures each user can only access their own data.
 const SUPABASE_URL      = 'https://xlcjpkafbpnbyazatsnd.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_9O8lfkrlGipx2yXfCOunOA_h2WWJbyz';
-const _sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+// _sb is created lazily in initSupabase() below, NOT here at module level,
+// so that an invalid/placeholder URL never causes "Invalid path" errors on load.
+let _sb = null;
 
 let _currentUser  = null;
 let _dbVersion    = 0;
@@ -921,6 +925,11 @@ async function handleLogin(e){
   const password = document.getElementById('login-password').value;
   const btn      = document.getElementById('login-btn');
   const errEl    = document.getElementById('login-error');
+  if(!_sb){
+    errEl.textContent='⚙️ חסרים פרטי Supabase — עדכן את index.html שורות 904-905 ורענן.';
+    errEl.hidden=false; errEl.style.color='#d97706';
+    return;
+  }
   btn.disabled=true; btn.textContent='מתחבר...'; errEl.hidden=true;
   const {error}=await _sb.auth.signInWithPassword({email,password});
   if(error){
@@ -1077,17 +1086,41 @@ function startEmpty(skipConfirm){
   toast('הנתונים נוקו — מוכן להתחלה חדשה 🗒️');
 }
 
-_sb.auth.onAuthStateChange(async(event,session)=>{
-  _currentUser=session?.user||null;
-  const emailEl=document.getElementById('user-email-display');
-  if(emailEl) emailEl.textContent=_currentUser?.email||'';
-  if(_currentUser){
-    hideLoginScreen();
-    await loadFromDB();
-  } else {
-    showLoginScreen();
+function initSupabase(){
+  // Trim any accidental trailing slash — the most common cause of "Invalid path" errors
+  const url = SUPABASE_URL.trim().replace(/\/+$/, '');
+
+  if(!url || url==='YOUR_SUPABASE_URL_HERE'){
+    const errEl=document.getElementById('login-error');
+    if(errEl){
+      errEl.textContent='⚙️ יש להגדיר SUPABASE_URL ו-SUPABASE_ANON_KEY בקוד (index.html שורות 904-905).';
+      errEl.hidden=false;
+      errEl.style.color='#d97706';
+    }
+    return; // don't create client — avoid "Invalid path" on bad URL
   }
-});
+
+  try{
+    _sb = supabase.createClient(url, SUPABASE_ANON_KEY.trim());
+  }catch(e){
+    console.error('Supabase init failed',e);
+    const errEl=document.getElementById('login-error');
+    if(errEl){ errEl.textContent='שגיאה ביצירת חיבור Supabase: '+e.message; errEl.hidden=false; }
+    return;
+  }
+
+  _sb.auth.onAuthStateChange(async(event,session)=>{
+    _currentUser=session?.user||null;
+    const emailEl=document.getElementById('user-email-display');
+    if(emailEl) emailEl.textContent=_currentUser?.email||'';
+    if(_currentUser){
+      hideLoginScreen();
+      await loadFromDB();
+    } else {
+      showLoginScreen();
+    }
+  });
+}
 
 // ─── UTILITIES ───────────────────────────────────────────────────────────────
 const fmt = n => '₪' + Math.round(n).toLocaleString('he-IL');
@@ -2480,17 +2513,8 @@ const cd=document.getElementById('custom-date');
 if(cd) cd.value=asOfDate.toISOString().slice(0,10);
 updateAsofDisplay();
 
-// Show login screen immediately; onAuthStateChange above handles the rest.
-// If Supabase credentials haven't been filled in yet, show a clear message.
-if(SUPABASE_URL==='YOUR_SUPABASE_URL_HERE'){
-  document.getElementById('login-screen').style.display='flex';
-  const errEl=document.getElementById('login-error');
-  if(errEl){
-    errEl.textContent='⚙️ יש להגדיר SUPABASE_URL ו-SUPABASE_ANON_KEY בקוד לפני השימוש.';
-    errEl.hidden=false;
-    errEl.style.color='#d97706';
-  }
-} else {
-  showLoginScreen(); // will be hidden by onAuthStateChange if session exists
-}
+// Show login screen immediately; initSupabase() creates the client and wires
+// up onAuthStateChange — which hides the login screen if a session already exists.
+showLoginScreen();
+initSupabase();
 </script>
