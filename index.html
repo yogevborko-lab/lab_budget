@@ -433,6 +433,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--primary)
       <button class="btn btn-sm" id="nav-back-btn" style="background:rgba(255,255,255,.15);color:white;border:1px solid rgba(255,255,255,.3);font-size:.8rem;padding:.2rem .5rem;opacity:.5;cursor:default" onclick="navBack()" title="חזור">◀</button>
       <button class="btn btn-sm" id="nav-fwd-btn" style="background:rgba(255,255,255,.15);color:white;border:1px solid rgba(255,255,255,.3);font-size:.8rem;padding:.2rem .5rem;margin-right:.3rem;opacity:.5;cursor:default" onclick="navForward()" title="קדימה">▶</button>
       <button class="btn btn-sm" style="background:rgba(255,255,255,.15);color:white;border:1px solid rgba(255,255,255,.3);font-size:.7rem;margin-right:.5rem" onclick="openExportModal()">📤 ייצוא/ייבוא</button>
+      <button class="btn btn-sm" style="background:rgba(255,255,255,.15);color:white;border:1px solid rgba(255,255,255,.3);font-size:.7rem;margin-right:.5rem" onclick="openHistoryModal()">🕓 גרסאות</button>
       <span id="sync-status" style="color:rgba(255,255,255,.65);font-size:.62rem;cursor:help;white-space:nowrap;margin-right:.2rem" title="מצב סנכרון">☁️ מסונכרן</span>
       <span class="user-info" id="user-email-display" title="משתמש מחובר"></span>
       <button onclick="handleLogout()" title="התנתק" style="background:rgba(255,255,255,.12);border:none;color:rgba(255,255,255,.75);font-size:.6rem;padding:.15rem .5rem;border-radius:4px;cursor:pointer;white-space:nowrap;margin-right:.25rem">יציאה</button>
@@ -862,6 +863,25 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--primary)
   </div>
 </div>
 
+<!-- HISTORY MODAL -->
+<div class="moverlay" id="modal-history" hidden style="z-index:10000">
+  <div class="mcard" style="max-width:520px;width:100%">
+    <div class="mhdr" style="display:flex;align-items:center;justify-content:space-between">
+      <span class="mtitle">🕓 היסטוריית גרסאות</span>
+      <button class="btn btn-sm btn-g" onclick="closeModal('modal-history')" style="font-size:.75rem">✕</button>
+    </div>
+    <div style="padding:1rem 1.4rem">
+      <div style="display:flex;gap:.6rem;margin-bottom:1rem;align-items:center">
+        <button class="btn" style="font-size:.82rem" onclick="saveManualSnapshot()">💾 שמור גרסה עכשיו</button>
+        <span style="font-size:.78rem;color:var(--muted)">גיבוי יומי אוטומטי + ידני לפי בחירה</span>
+      </div>
+      <div id="history-list" style="max-height:380px;overflow-y:auto;display:flex;flex-direction:column;gap:.5rem">
+        <div style="color:var(--muted);font-size:.85rem;padding:.5rem 0">טוען גרסאות...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 // ─── DEFAULT DATA (from Excel files) ───────────────────────────────────────
 //@@BUDGET_DATA_START@@
@@ -1028,6 +1048,7 @@ async function loadFromDB(){
       render();
     }
     updateSyncStatus('synced');
+    autoSnapshot(); // fire-and-forget: save daily auto-snapshot in background
   }catch(e){
     console.error('loadFromDB',e);
     // Fall back to localStorage cache when DB is unreachable
@@ -1128,6 +1149,123 @@ async function resolveConflict(choice){
     toast('השינויים שלך נשמרו');
   }
   _conflictData=null;
+}
+
+// ─── VERSION HISTORY ─────────────────────────────────────────────────────────
+
+function _snapshotsUrl(extra){
+  return SUPABASE_URL.trim().replace(/\/+$/,'')+'/rest/v1/lab_snapshots'+(extra||'');
+}
+function _snapshotHeaders(){
+  return {'apikey':SUPABASE_ANON_KEY.trim(),'Authorization':'Bearer '+_accessToken,'Content-Type':'application/json'};
+}
+
+async function _fetchSnapshots(){
+  const r=await fetch(_snapshotsUrl('?user_id=eq.'+_currentUser.id+'&order=created_at.desc&limit=60'),
+    {headers:_snapshotHeaders()});
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  return await r.json();
+}
+
+async function _saveSnapshot(name,kind){
+  const r=await fetch(_snapshotsUrl(),{method:'POST',headers:{..._snapshotHeaders(),'Prefer':'return=representation'},
+    body:JSON.stringify({user_id:_currentUser.id,name,kind,state_data:S})});
+  if(!r.ok){ const t=await r.text(); throw new Error('HTTP '+r.status+' '+t.slice(0,80)); }
+  return (await r.json())[0];
+}
+
+async function _deleteSnapshot(id){
+  const r=await fetch(_snapshotsUrl('?id=eq.'+id),{method:'DELETE',headers:_snapshotHeaders()});
+  if(!r.ok) throw new Error('HTTP '+r.status);
+}
+
+// Called after loadFromDB succeeds — saves one auto-snapshot per calendar day
+async function autoSnapshot(){
+  if(!_accessToken||!_currentUser) return;
+  try{
+    const rows=await _fetchSnapshots();
+    const today=new Date().toISOString().slice(0,10);
+    const hasToday=rows.some(r=>r.kind==='auto'&&r.created_at.slice(0,10)===today);
+    if(hasToday) return;
+    await _saveSnapshot('גיבוי אוטומטי — '+today,'auto');
+    // Prune: keep only last 30 auto-snapshots
+    const autos=rows.filter(r=>r.kind==='auto');
+    for(const old of autos.slice(29)){
+      await _deleteSnapshot(old.id).catch(()=>{});
+    }
+  }catch(e){ console.warn('autoSnapshot failed',e); }
+}
+
+async function saveManualSnapshot(){
+  const name=prompt('שם לגרסה (למשל: "לפני הוספת עובד חדש")');
+  if(!name||!name.trim()) return;
+  try{
+    await _saveSnapshot(name.trim(),'manual');
+    toast('✅ גרסה נשמרה: '+name.trim());
+    renderHistoryList();
+  }catch(e){ toast('⚠️ שגיאה בשמירת גרסה: '+e.message); }
+}
+
+async function openHistoryModal(){
+  document.getElementById('modal-history').hidden=false;
+  await renderHistoryList();
+}
+
+async function renderHistoryList(){
+  const el=document.getElementById('history-list');
+  if(!el) return;
+  el.innerHTML='<div style="color:var(--muted);font-size:.85rem;padding:.5rem 0">טוען...</div>';
+  try{
+    const rows=await _fetchSnapshots();
+    if(!rows.length){
+      el.innerHTML='<div style="color:var(--muted);font-size:.85rem;padding:.5rem 0">אין גרסאות שמורות עדיין.</div>';
+      return;
+    }
+    el.innerHTML=rows.map(r=>{
+      const d=new Date(r.created_at);
+      const dateStr=d.toLocaleDateString('he-IL',{day:'2-digit',month:'2-digit',year:'numeric'});
+      const timeStr=d.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
+      const badge=r.kind==='auto'
+        ?'<span style="background:#e2e8f0;color:#475569;font-size:.65rem;padding:.1rem .35rem;border-radius:3px;margin-right:.35rem">אוטו</span>'
+        :'<span style="background:#dbeafe;color:#1d4ed8;font-size:.65rem;padding:.1rem .35rem;border-radius:3px;margin-right:.35rem">ידני</span>';
+      return `<div style="display:flex;align-items:center;gap:.5rem;padding:.55rem .6rem;border:1px solid var(--border);border-radius:6px;background:var(--bg)">
+        <div style="flex:1;min-width:0">
+          <div style="display:flex;align-items:center;flex-wrap:wrap;gap:.2rem">${badge}<span style="font-size:.88rem;font-weight:500">${r.name}</span></div>
+          <div style="font-size:.72rem;color:var(--muted);margin-top:.15rem">${dateStr} ${timeStr}</div>
+        </div>
+        <button class="btn btn-sm" style="font-size:.75rem;white-space:nowrap" onclick="restoreSnapshot('${r.id}','${r.name.replace(/'/g,"\\'")}')">שחזר</button>
+        <button class="btn btn-sm btn-g" style="font-size:.75rem" onclick="deleteSnapshotUI('${r.id}')">🗑</button>
+      </div>`;
+    }).join('');
+  }catch(e){
+    el.innerHTML='<div style="color:#e53e3e;font-size:.85rem">שגיאה בטעינת גרסאות: '+e.message+'</div>';
+  }
+}
+
+async function restoreSnapshot(id,name){
+  const ok=await showConfirm('לשחזר את הגרסה "'+name+'"? הנתונים הנוכחיים יוחלפו (גרסה חדשה תישמר אוטומטית לפני השחזור).');
+  if(!ok) return;
+  try{
+    await _saveSnapshot('לפני שחזור ל: '+name,'auto').catch(()=>{});
+    const r=await fetch(_snapshotsUrl('?id=eq.'+id+'&select=state_data'),{headers:_snapshotHeaders()});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const rows=await r.json();
+    if(!rows||!rows[0]) throw new Error('גרסה לא נמצאה');
+    S=rows[0].state_data;
+    _migrate(S); _dbVersion=0;
+    save(); render();
+    closeModal('modal-history');
+    toast('✅ גרסה שוחזרה: '+name);
+  }catch(e){ toast('⚠️ שגיאת שחזור: '+e.message); }
+}
+
+async function deleteSnapshotUI(id){
+  const ok=await showConfirm('למחוק גרסה זו לצמיתות?');
+  if(!ok) return;
+  try{
+    await _deleteSnapshot(id);
+    await renderHistoryList();
+  }catch(e){ toast('⚠️ שגיאת מחיקה: '+e.message); }
 }
 
 function loadExampleData(skipConfirm){
