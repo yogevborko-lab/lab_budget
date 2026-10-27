@@ -2461,7 +2461,9 @@ function toggleArchive(id){
   const b=S.budgets.find(b=>b.id===id);
   if(!b) return;
   b.archived=!b.archived;
-  save(); render(); toast(b.archived?'התקציב הועבר לארכיון':'התקציב הופעל מחדש');
+  // Sync expenses: archive/unarchive all expenses belonging to this budget
+  S.expenses.filter(e=>e.budgetId===id).forEach(e=>{ e.archived=b.archived; });
+  save(); render(); toast(b.archived?'התקציב הועבר לארכיון — הוצאותיו הוסתרו אוטומטית':'התקציב הופעל מחדש — הוצאותיו שוחזרו');
 }
 
 // ─── EMPLOYEE MODAL ───────────────────────────────────────────────────────────
