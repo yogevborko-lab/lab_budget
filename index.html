@@ -277,7 +277,15 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--primary)
 }
 
 /* PAYMENT ROWS */
-.pay-row{display:grid;grid-template-columns:1fr 1fr 2fr auto;gap:.4rem;align-items:center;margin-bottom:.4rem}
+.pay-row{background:var(--surface2);border:1px solid var(--border);border-radius:var(--rs);padding:.6rem .7rem;margin-bottom:.5rem}
+.pay-row-top{display:grid;grid-template-columns:1fr 1fr 2fr auto;gap:.4rem;align-items:center;margin-bottom:.4rem}
+.pay-row-allocs{padding-top:.4rem;border-top:1px solid var(--border)}
+.pa-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:.3rem .5rem;margin-top:.3rem}
+.pa-item{display:flex;flex-direction:column;gap:.15rem}
+.pa-item label{font-size:.68rem;font-weight:600;color:var(--text2);display:flex;align-items:center;gap:.3rem}
+.pa-item input{font-size:.78rem;border:1px solid var(--border);border-radius:4px;padding:.2rem .35rem;background:var(--surface);color:var(--text);width:100%}
+.pa-total{font-size:.72rem;color:var(--text2);margin-top:.3rem;font-weight:600}
+.pa-toggle{font-size:.72rem;color:var(--primary);cursor:pointer;text-decoration:underline;text-underline-offset:2px;background:none;border:none;padding:0;font-family:inherit;font-weight:600}
 
 /* TOAST */
 .toast{
@@ -651,16 +659,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--primary)
       </div>
       <div class="divider"></div>
       <div class="fbetween mb4">
-        <span class="fw7 fs">📅 תכנון שנתי לפי קטגוריה</span>
-        <button class="btn btn-g btn-sm" type="button" onclick="addYearPlanRow()">+ הוסף שנה</button>
-      </div>
-      <div class="fxs t3 mb4">הזן סכומים מתוכננים (₪) לכל שנה ולכל קטגוריה. כוח אדם נלקח מהקצאות העובדים.</div>
-      <div id="year-plan-container" style="overflow-x:auto;margin-bottom:.5rem"></div>
-      <div class="divider"></div>
-      <div class="fbetween mb4">
-        <span class="fw7 fs">פעימות תשלום</span>
+        <span class="fw7 fs">📅 פעימות תשלום וחלוקה</span>
         <button class="btn btn-g btn-sm" onclick="addPaymentRow()">+ הוסף פעימה</button>
       </div>
+      <div class="fxs t3 mb4">לכל פעימה ניתן להגדיר כיצד הכסף מחולק לפי קטגוריה (כוח אדם, ציוד וכו׳).</div>
       <div id="payment-rows"></div>
     </div>
     <div class="mfooter">
@@ -905,9 +907,23 @@ const DEFAULT_SETTINGS = {
 const EXAMPLE_DATA = {
   settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
   budgets: [
-    {id:'b1',name:'קרן מחקר לאומית',source:'ISF',totalAmount:450000,currency:'ILS',startDate:'2025-01-01',endDate:'2027-12-31',status:'active',allocations:{},yearlyPlan:[],notes:'מענק דו-שנתי לחקר אקולוגיה'},
-    {id:'b2',name:'תכנית הורייזון אירופה',source:'EU Horizon',totalAmount:180000,currency:'USD',startDate:'2024-06-01',endDate:'2026-05-31',status:'active',allocations:{},yearlyPlan:[],notes:'פרויקט שיתוף פעולה אירופאי'},
-    {id:'b3',name:'קרן ישראל-ארה"ב BARD',source:'BARD',totalAmount:95000,currency:'USD',startDate:'2023-01-01',endDate:'2024-12-31',status:'archived',allocations:{},yearlyPlan:[],notes:'פרויקט שהסתיים בהצלחה'}
+    {id:'b1',name:'קרן מחקר לאומית',source:'ISF',totalILS:450000,currency:'ILS',color:'#2a6454',startDate:'2025-01-01',endDate:'2027-12-31',allocations:{},yearlyPlan:[],notes:'מענק דו-שנתי לחקר אקולוגיה',
+      payments:[
+        {id:'p1a',date:'2025-01-15',amountILS:150000,note:'פעימה ראשונה',allocations:{personnel:90000,equipment:35000,overhead:25000}},
+        {id:'p1b',date:'2026-01-15',amountILS:150000,note:'פעימה שנייה',allocations:{personnel:95000,equipment:30000,overhead:25000}},
+        {id:'p1c',date:'2027-01-15',amountILS:150000,note:'פעימה שלישית',allocations:{personnel:95000,field:30000,overhead:25000}}
+      ]},
+    {id:'b2',name:'תכנית הורייזון אירופה',source:'EU Horizon',totalILS:665000,currency:'USD',dollarRate:3.7,color:'#2563eb',startDate:'2024-06-01',endDate:'2026-05-31',allocations:{},yearlyPlan:[],notes:'פרויקט שיתוף פעולה אירופאי',
+      payments:[
+        {id:'p2a',date:'2024-06-01',amountILS:220000,note:'מקדמה ראשונה',allocations:{personnel:130000,equipment:60000,overhead:30000}},
+        {id:'p2b',date:'2025-06-01',amountILS:220000,note:'פעימה אמצעית',allocations:{personnel:140000,equipment:50000,overhead:30000}},
+        {id:'p2c',date:'2026-05-01',amountILS:225000,note:'פעימה אחרונה',allocations:{personnel:145000,equipment:50000,overhead:30000}}
+      ]},
+    {id:'b3',name:'קרן ישראל-ארה"ב BARD',source:'BARD',totalILS:340000,currency:'USD',dollarRate:3.6,color:'#7c3aed',startDate:'2023-01-01',endDate:'2024-12-31',archived:true,allocations:{},yearlyPlan:[],notes:'פרויקט שהסתיים בהצלחה',
+      payments:[
+        {id:'p3a',date:'2023-01-15',amountILS:170000,note:'פעימה ראשונה',allocations:{personnel:100000,equipment:40000,overhead:30000}},
+        {id:'p3b',date:'2024-01-15',amountILS:170000,note:'פעימה שנייה',allocations:{personnel:105000,equipment:40000,overhead:25000}}
+      ]}
   ],
   employees: [
     {id:'e1',name:'ד"ר שרה לוי',role:'postdoc',salaryMonthly:12500,budgetAllocations:[{budgetId:'b1',percent:60},{budgetId:'b2',percent:40}],startDate:'2025-02-01',endDate:'2026-12-31',notes:'פוסט-דוקטורנטית — מומחית ביולוגיה מולקולרית'},
@@ -997,7 +1013,11 @@ function _migrate(obj){
   if(!Array.isArray(obj.employees)) obj.employees=[];
   if(!Array.isArray(obj.expenses))  obj.expenses=[];
   if(!Array.isArray(obj.interLab))  obj.interLab=[];
-  obj.budgets.forEach(b=>{ if(!b.yearlyPlan) b.yearlyPlan=[]; });
+  obj.budgets.forEach(b=>{
+    if(!b.yearlyPlan) b.yearlyPlan=[];
+    if(!Array.isArray(b.payments)) b.payments=[];
+    b.payments.forEach(p=>{ if(!p.allocations) p.allocations={}; });
+  });
 }
 
 function _localSave(){
@@ -1736,10 +1756,8 @@ function showBudgetDetail(bid){
   // Filtered by period
   const persAllocsFiltered=persAllocs.filter(a=>inPeriod(a.startDate));
   const committedFiltered=persAllocsFiltered.reduce((s,a)=>s+a.amount,0);
-  // Planned personnel up to selected date: sum yearlyPlan years <= asOf year (or in range)
-  const asOfYear=d.getFullYear().toString();
-  const fromYear=isRange&&fromDate?fromDate.getFullYear().toString():null;
-  const persPlanned=(b.yearlyPlan||[]).filter(r=>r.year<=asOfYear&&(!fromYear||r.year>=fromYear)).reduce((s,r)=>s+(r.personnel||0),0);
+  // Planned personnel from pulse allocations (pulses in period)
+  const persPlanned=(b.payments||[]).filter(p=>inPeriod(p.date)).reduce((s,p)=>s+((p.allocations&&p.allocations.personnel)||0),0);
   const bexps=S.expenses.filter(e=>e.budgetId===bid);
   container.innerHTML=`<div class="card mb5">
     <div class="card-hdr">
@@ -1758,67 +1776,63 @@ function showBudgetDetail(bid){
           </table>
         </div>
         <div>
-          <div class="fw7 fs mb4">תכנון שנתי לפי קטגוריה</div>
+          <div class="fw7 fs mb4">חלוקת פעימות לקטגוריות</div>
           ${(()=>{
-            const yp=b.yearlyPlan||[];
-            const legacyMap={'equipment_fixed':'fixed_assets','equipment_variable':'equipment','field':'field','other':'other'};
-            const bexpsNorm=S.expenses.filter(e=>e.budgetId===bid).map(e=>({...e,catN:legacyMap[e.category]||e.category}));
-            const persAlloc=S.employees.flatMap(emp=>emp.allocations.filter(a=>a.budgetId===bid));
-            const catsByYear={};
-            const allYears=new Set([...yp.map(r=>r.year)]);
-            bexpsNorm.forEach(e=>{ const y=e.date.slice(0,4); allYears.add(y); });
-            persAlloc.forEach(a=>{ const y=a.startDate.slice(0,4); allYears.add(y); });
             const cats=getCats();
-            const sortedYears=[...allYears].sort();
-            if(!sortedYears.length) return '<div class="fxs t3">אין נתונים</div>';
-            let tbl=`<div style="overflow-x:auto"><table class="yp-table"><thead><tr><th>שנה</th><th style="color:var(--primary)">כוח אדם (בפועל)</th>`;
-            cats.forEach(c=>{ tbl+=`<th style="color:${c.color}">${c.label}</th>`; });
-            tbl+='<th>סה"כ מתוכנן</th><th>סה"כ בפועל</th></tr></thead><tbody>';
-            sortedYears.forEach(yr=>{
-              const plan=yp.find(r=>r.year===yr)||{};
-              const persActual=persAlloc.filter(a=>a.startDate.slice(0,4)===yr).reduce((s,a)=>s+a.amount,0);
-              const expActualByCat={};
-              cats.forEach(c=>{ expActualByCat[c.id]=bexpsNorm.filter(e=>e.date.slice(0,4)===yr&&e.catN===c.id).reduce((s,e)=>s+e.amountILS,0); });
-              const plannedTotal=(plan.personnel||0)+cats.reduce((s,c)=>s+(plan[c.id]||0),0);
-              const actualTotal=persActual+cats.reduce((s,c)=>s+(expActualByCat[c.id]||0),0);
-              tbl+=`<tr><td class="fw7">${yr}</td>`;
-              tbl+=`<td><span class="fw7">${fmt(persActual)}</span>`;
-              if(plan.personnel) tbl+=`<br><span class="fxs t3">תוכנן: ${fmt(plan.personnel)}</span>`;
-              tbl+=`</td>`;
-              cats.forEach(c=>{
-                const actual=expActualByCat[c.id]||0;
-                const planned=plan[c.id]||0;
-                tbl+=`<td>${actual>0?`<span class="fw7">${fmt(actual)}</span>`:'<span class="t3">—</span>'}`;
-                if(planned) tbl+=`<br><span class="fxs t3">תוכנן: ${fmt(planned)}</span>`;
-                tbl+=`</td>`;
-              });
-              tbl+=`<td class="fw7">${fmt(plannedTotal)}</td><td class="fw7 ${actualTotal>plannedTotal&&plannedTotal>0?'tr':'tg'}">${fmt(actualTotal)}</td></tr>`;
-            });
-            tbl+='</tbody></table></div>';
-            // breakdown bar — actual
-            const totalActual=sortedYears.reduce((s,yr)=>{
-              const persA=persAlloc.filter(a=>a.startDate.slice(0,4)===yr).reduce((t,a)=>t+a.amount,0);
-              const expA=bexpsNorm.filter(e=>e.date.slice(0,4)===yr).reduce((t,e)=>t+e.amountILS,0);
-              return s+persA+expA;
-            },0);
-            if(totalActual>0){
-              const persTotal=persAlloc.reduce((s,a)=>s+a.amount,0);
-              let bar='<div class="fxs t3 mt4 mb2">חלוקה בפועל:</div><div class="cbar" style="height:14px">';
-              bar+=`<div class="cbar-seg" style="width:${(persTotal/totalActual*100).toFixed(1)}%;background:var(--primary)" title="כוח אדם: ${fmt(persTotal)}"></div>`;
-              cats.forEach(c=>{
-                const amt=bexpsNorm.filter(e=>e.catN===c.id).reduce((s,e)=>s+e.amountILS,0);
-                if(amt>0) bar+=`<div class="cbar-seg" style="width:${(amt/totalActual*100).toFixed(1)}%;background:${c.color}" title="${c.label}: ${fmt(amt)}"></div>`;
-              });
-              bar+='</div>';
-              bar+='<div style="display:flex;flex-wrap:wrap;gap:.3rem .7rem;margin-top:.3rem">';
-              bar+=`<span class="fxs t3"><span class="cat-dot" style="background:var(--primary)"></span>כוח אדם: ${fmt(persTotal)}</span>`;
-              cats.forEach(c=>{
-                const amt=bexpsNorm.filter(e=>e.catN===c.id).reduce((s,e)=>s+e.amountILS,0);
-                if(amt>0) bar+=`<span class="fxs t3"><span class="cat-dot" style="background:${c.color}"></span>${c.label}: ${fmt(amt)}</span>`;
-              });
-              bar+='</div>';
-              tbl+=bar;
+            const pulses=b.payments||[];
+            const hasPulseAllocs=pulses.some(p=>p.allocations&&Object.keys(p.allocations).length>0);
+            // Total planned allocation across all pulses
+            const totalPlannedPers=pulses.reduce((s,p)=>s+((p.allocations&&p.allocations.personnel)||0),0);
+            const totalPlannedByCat={};
+            cats.forEach(c=>{ totalPlannedByCat[c.id]=pulses.reduce((s,p)=>s+((p.allocations&&p.allocations[c.id])||0),0); });
+            const grandTotal=totalPlannedPers+cats.reduce((s,c)=>s+totalPlannedByCat[c.id],0);
+            if(!pulses.length) return '<div class="fxs t3">אין פעימות מוגדרות</div>';
+            if(!hasPulseAllocs) return `<div class="fxs t3" style="color:var(--text2)">טיפ: ניתן להגדיר חלוקת כל פעימה לפי קטגוריה בעת עריכת התקציב.</div>`;
+            // Bar across all pulses combined
+            let barHtml='';
+            if(grandTotal>0){
+              barHtml='<div class="fxs t3 mb2">חלוקה מתוכננת (כל הפעימות):</div><div class="cbar" style="height:14px">';
+              if(totalPlannedPers>0) barHtml+=`<div class="cbar-seg" style="width:${(totalPlannedPers/grandTotal*100).toFixed(1)}%;background:var(--primary)" title="כוח אדם: ${fmt(totalPlannedPers)}"></div>`;
+              cats.forEach(c=>{ if(totalPlannedByCat[c.id]>0) barHtml+=`<div class="cbar-seg" style="width:${(totalPlannedByCat[c.id]/grandTotal*100).toFixed(1)}%;background:${c.color}" title="${c.label}: ${fmt(totalPlannedByCat[c.id])}"></div>`; });
+              barHtml+='</div><div style="display:flex;flex-wrap:wrap;gap:.3rem .7rem;margin-top:.25rem;margin-bottom:.75rem">';
+              if(totalPlannedPers>0) barHtml+=`<span class="fxs t3"><span class="cat-dot" style="background:var(--primary)"></span>כוח אדם: ${fmt(totalPlannedPers)}</span>`;
+              cats.forEach(c=>{ if(totalPlannedByCat[c.id]>0) barHtml+=`<span class="fxs t3"><span class="cat-dot" style="background:${c.color}"></span>${c.label}: ${fmt(totalPlannedByCat[c.id])}</span>`; });
+              barHtml+='</div>';
             }
+            // Per-pulse table
+            let tbl=`<div style="overflow-x:auto">${barHtml}<table class="yp-table"><thead><tr>
+              <th>תאריך</th><th>סכום פעימה</th>
+              <th style="color:var(--primary)">כוח אדם</th>
+              ${cats.map(c=>`<th style="color:${c.color}">${c.label}</th>`).join('')}
+              <th>סה"כ מוקצה</th><th>יתרה</th>
+            </tr></thead><tbody>`;
+            pulses.forEach(p=>{
+              const pa=p.allocations||{};
+              const persA=pa.personnel||0;
+              const catAmts=cats.map(c=>pa[c.id]||0);
+              const allocTotal=persA+catAmts.reduce((s,a)=>s+a,0);
+              const balance=p.amountILS-allocTotal;
+              const isPast=onOrBefore(p.date,d);
+              tbl+=`<tr style="${isPast?'':'opacity:.55'}">
+                <td class="fw6">${fmtDate(p.date)}${!isPast?' <span class="badge b-amber" style="font-size:.6rem">עתידי</span>':''}</td>
+                <td class="fw7">${fmt(p.amountILS)}</td>
+                <td>${persA>0?fmt(persA):'<span class="t3">—</span>'}</td>
+                ${cats.map((c,i)=>`<td>${catAmts[i]>0?fmt(catAmts[i]):'<span class="t3">—</span>'}</td>`).join('')}
+                <td class="fw7">${allocTotal>0?fmt(allocTotal):'<span class="t3">—</span>'}</td>
+                <td class="fw7 ${balance<0?'tr':balance===p.amountILS&&p.amountILS>0?'t3':'tg'}">${balance===p.amountILS?'<span class="t3">לא הוקצה</span>':fmt(balance)}</td>
+              </tr>`;
+            });
+            // Totals row
+            const totAmt=pulses.reduce((s,p)=>s+p.amountILS,0);
+            const totAlloc=grandTotal;
+            tbl+=`<tr style="font-weight:700;border-top:2px solid var(--border)">
+              <td>סה"כ</td><td>${fmt(totAmt)}</td>
+              <td>${totalPlannedPers>0?fmt(totalPlannedPers):'—'}</td>
+              ${cats.map(c=>`<td>${totalPlannedByCat[c.id]>0?fmt(totalPlannedByCat[c.id]):'—'}</td>`).join('')}
+              <td>${fmt(totAlloc)}</td>
+              <td class="${totAmt-totAlloc<0?'tr':'tg'}">${fmt(totAmt-totAlloc)}</td>
+            </tr>`;
+            tbl+='</tbody></table></div>';
             if(b.notes) tbl+='<div class="divider" style="margin-top:.5rem"></div><div class="fxs t3 mt2">'+b.notes+'</div>';
             return tbl;
           })()}
@@ -1886,8 +1900,8 @@ function renderPersonnel(){
     const received=b.payments.filter(p=>inPeriod(p.date)).reduce((s,p)=>s+p.amountILS,0);
     // Total received ever (up to asOf, ignoring fromDate) for full context
     const receivedTotal=b.payments.filter(p=>onOrBefore(p.date,d)).reduce((s,p)=>s+p.amountILS,0);
-    // Planned personnel: sum yearlyPlan[].personnel
-    const plannedPers=(b.yearlyPlan||[]).reduce((s,r)=>s+(r.personnel||0),0);
+    // Planned personnel: sum pulse allocations in period
+    const plannedPers=b.payments.filter(p=>inPeriod(p.date)).reduce((s,p)=>s+((p.allocations&&p.allocations.personnel)||0),0);
     // Committed: employee allocations in period
     const committed=S.employees.reduce((sum,emp)=>{
       return sum+emp.allocations.filter(a=>a.budgetId===b.id&&inPeriod(a.startDate)).reduce((s,a)=>s+a.amount,0);
@@ -2107,7 +2121,6 @@ function openBudgetModal(id){
     document.getElementById('b-start').value=b.startDate;
     document.getElementById('b-end').value=b.endDate;
     document.getElementById('b-notes').value=b.notes||'';
-    renderYearPlan(b.yearlyPlan||[]);
     renderPaymentRows(b.payments||[]);
   } else {
     document.getElementById('b-id').value='';
@@ -2117,31 +2130,66 @@ function openBudgetModal(id){
     document.getElementById('b-color').value='#2a6454';
     document.getElementById('b-start').value='';
     document.getElementById('b-end').value='';
-    renderYearPlan([]);
     renderPaymentRows([]);
   }
   document.getElementById('modal-budget').hidden=false;
 }
 function editBudget(id){ openBudgetModal(id); }
 
-function renderPaymentRows(payments){
-  document.getElementById('payment-rows').innerHTML=payments.map((p,i)=>`
-    <div class="pay-row" id="pr-${p.id||i}">
-      <input type="date" value="${p.date}" placeholder="תאריך" class="pr-date" style="font-size:.78rem">
-      <input type="number" value="${p.amountILS}" placeholder="סכום ₪" class="pr-amt" style="font-size:.78rem">
-      <input type="text" value="${p.note||''}" placeholder="הערה" class="pr-note" style="font-size:.78rem">
-      <button class="btn btn-g btn-xs" onclick="this.closest('.pay-row').remove()" style="color:var(--red)">✕</button>
+function _payRowHtml(p, idx){
+  const cats=getCats();
+  const allocs=(p&&p.allocations)||{};
+  const catInputs=cats.map(c=>`
+    <div class="pa-item">
+      <label><span class="cat-dot" style="background:${c.color}"></span>${c.label}</label>
+      <input type="number" class="pr-alloc" data-cat="${c.id}" value="${allocs[c.id]||''}" placeholder="0" oninput="updatePayAllocTotal(this)">
     </div>`).join('');
+  const persVal=allocs.personnel||'';
+  const allocSum=( (allocs.personnel||0)+cats.reduce((s,c)=>s+(allocs[c.id]||0),0) );
+  const totalSummary=allocSum>0?`<div class="pa-total">סה"כ מוקצה: ${fmt(allocSum)} ₪</div>`:'<div class="pa-total"></div>';
+  return `<div class="pay-row">
+    <div class="pay-row-top">
+      <input type="date" value="${(p&&p.date)||''}" placeholder="תאריך" class="pr-date" style="font-size:.78rem">
+      <input type="number" value="${(p&&p.amountILS)||''}" placeholder="סכום ₪" class="pr-amt" style="font-size:.78rem">
+      <input type="text" value="${(p&&p.note)||''}" placeholder="הערה" class="pr-note" style="font-size:.78rem">
+      <button class="btn btn-g btn-xs" onclick="this.closest('.pay-row').remove()" style="color:var(--red)">✕</button>
+    </div>
+    <div class="pay-row-allocs">
+      <button class="pa-toggle" type="button" onclick="togglePayAllocs(this)">${allocSum>0?'▾':'▸'} חלוקת הפעימה לקטגוריות</button>
+      <div class="pa-alloc-body" ${allocSum>0?'':'hidden'}>
+        <div class="pa-grid">
+          <div class="pa-item">
+            <label><span class="cat-dot" style="background:var(--primary)"></span>כוח אדם</label>
+            <input type="number" class="pr-alloc" data-cat="personnel" value="${persVal}" placeholder="0" oninput="updatePayAllocTotal(this)">
+          </div>
+          ${catInputs}
+        </div>
+        ${totalSummary}
+      </div>
+    </div>
+  </div>`;
+}
+function togglePayAllocs(btn){
+  const body=btn.nextElementSibling;
+  const open=body.hidden;
+  body.hidden=!open;
+  btn.textContent=(open?'▾ ':'▸ ')+'חלוקת הפעימה לקטגוריות';
+}
+function updatePayAllocTotal(inp){
+  const row=inp.closest('.pay-row');
+  if(!row) return;
+  const total=[...row.querySelectorAll('.pr-alloc')].reduce((s,i)=>s+(+i.value||0),0);
+  let div=row.querySelector('.pa-total');
+  if(!div){ div=document.createElement('div'); div.className='pa-total'; row.querySelector('.pa-alloc-body').appendChild(div); }
+  div.textContent=total>0?'סה"כ מוקצה: '+fmt(total)+' ₪':'';
+}
+function renderPaymentRows(payments){
+  document.getElementById('payment-rows').innerHTML=payments.map((p,i)=>_payRowHtml(p,i)).join('');
 }
 function addPaymentRow(){
   const div=document.createElement('div');
-  div.className='pay-row';
-  div.innerHTML=`
-    <input type="date" placeholder="תאריך" class="pr-date" style="font-size:.78rem">
-    <input type="number" placeholder="סכום ₪" class="pr-amt" style="font-size:.78rem">
-    <input type="text" placeholder="הערה" class="pr-note" style="font-size:.78rem">
-    <button class="btn btn-g btn-xs" onclick="this.closest('.pay-row').remove()" style="color:var(--red)">✕</button>`;
-  document.getElementById('payment-rows').appendChild(div);
+  div.innerHTML=_payRowHtml(null,-1);
+  document.getElementById('payment-rows').appendChild(div.firstElementChild);
 }
 
 // ─── YEARLY PLAN ─────────────────────────────────────────────────────────────
@@ -2213,12 +2261,20 @@ function collectYearlyPlan(){
 function saveBudget(){
   const name=document.getElementById('b-name').value.trim();
   if(!name){ toast('⚠️ יש להזין שם תקציב'); document.getElementById('b-name').focus(); return; }
-  const payments=[...document.querySelectorAll('.pay-row')].map(row=>({
-    id:uid(),
-    date:row.querySelector('.pr-date').value,
-    amountILS:+row.querySelector('.pr-amt').value||0,
-    note:row.querySelector('.pr-note').value
-  })).filter(p=>p.date&&p.amountILS);
+  const payments=[...document.querySelectorAll('.pay-row')].map(row=>{
+    const allocs={};
+    row.querySelectorAll('.pr-alloc').forEach(inp=>{
+      const v=+inp.value||0;
+      if(v>0) allocs[inp.dataset.cat]=v;
+    });
+    return {
+      id:uid(),
+      date:row.querySelector('.pr-date').value,
+      amountILS:+row.querySelector('.pr-amt').value||0,
+      note:row.querySelector('.pr-note').value,
+      allocations:allocs
+    };
+  }).filter(p=>p.date&&p.amountILS);
   const id=document.getElementById('b-id').value;
   const existing=id?S.budgets.find(b=>b.id===id):null;
   const budget={
@@ -2233,7 +2289,7 @@ function saveBudget(){
     startDate:document.getElementById('b-start').value,
     endDate:document.getElementById('b-end').value,
     notes:document.getElementById('b-notes').value,
-    yearlyPlan:collectYearlyPlan(),
+    yearlyPlan:[], // legacy field kept for compat
     payments
   };
   if(id){
