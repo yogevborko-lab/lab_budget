@@ -609,6 +609,14 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--primary)
       </div>
     </div>
     <div class="card mb5" style="grid-column:1/-1">
+      <div class="card-hdr"><span class="card-title">🔄 המרת חלוקה שנתית לפעימות</span></div>
+      <div class="card-body">
+        <div class="fxs t3 mb4">אם שחזרת גיבוי ישן שבו החלוקה לקטגוריות הייתה לפי שנה (ולא לפי פעימה), כפתור זה יחלק אוטומטית את הסכומים השנתיים לפעימות — לפי משקל יחסי של כל פעימה באותה שנה. פעימות שכבר יש להן חלוקה לא יושפעו.</div>
+        <button class="btn btn-s" onclick="runYearlyPlanMigration()">🔄 המר חלוקה שנתית לפעימות</button>
+        <span id="migrate-result" style="font-size:.8rem;margin-right:.75rem;color:var(--text2)"></span>
+      </div>
+    </div>
+    <div class="card mb5" style="grid-column:1/-1">
       <div class="card-hdr"><span class="card-title">🗂️ נתוני דוגמה / איפוס</span></div>
       <div class="card-body">
         <div class="fxs t3 mb4">טעינת נתוני דוגמה או ניקוי כל הנתונים — שתי הפעולות דורשות אישור ומוחקות את הנתונים הנוכחיים.</div>
@@ -1020,6 +1028,35 @@ function _migrate(obj){
   });
 }
 
+// Converts old yearlyPlan[] → payments[].allocations
+// Returns number of pulses updated (0 if nothing to migrate)
+function _migrateYearlyPlanToPulses(obj){
+  let count=0;
+  (obj.budgets||[]).forEach(b=>{
+    const yp=b.yearlyPlan||[];
+    if(!yp.length) return; // nothing to migrate for this budget
+    const cats=(obj.settings&&obj.settings.expenseCategories)||DEFAULT_SETTINGS.expenseCategories;
+    (b.payments||[]).forEach(p=>{
+      // Only migrate pulses that have no allocations yet
+      const hasAlloc=p.allocations&&Object.keys(p.allocations).some(k=>p.allocations[k]>0);
+      if(hasAlloc) return;
+      const year=p.date&&p.date.slice(0,4);
+      if(!year) return;
+      const plan=yp.find(r=>String(r.year)===String(year));
+      if(!plan) return;
+      // Find all payments in same year to compute weight
+      const samePulses=(b.payments||[]).filter(pp=>pp.date&&pp.date.slice(0,4)===year&&pp.amountILS>0);
+      const totalAmt=samePulses.reduce((s,pp)=>s+pp.amountILS,0);
+      const weight=totalAmt>0?p.amountILS/totalAmt:1/Math.max(samePulses.length,1);
+      p.allocations=p.allocations||{};
+      if(plan.personnel>0) p.allocations.personnel=Math.round(plan.personnel*weight);
+      cats.forEach(c=>{ if(plan[c.id]>0) p.allocations[c.id]=Math.round(plan[c.id]*weight); });
+      count++;
+    });
+  });
+  return count;
+}
+
 function _localSave(){
   try{ localStorage.setItem('lab_budget_v2',JSON.stringify(S)); }catch(e){}
 }
@@ -1273,9 +1310,10 @@ async function restoreSnapshot(id,name){
     if(!rows||!rows[0]) throw new Error('גרסה לא נמצאה');
     S=rows[0].state_data;
     _migrate(S); _dbVersion=0;
+    const migrated=_migrateYearlyPlanToPulses(S);
     save(); render();
     closeModal('modal-history');
-    toast('✅ גרסה שוחזרה: '+name);
+    toast('✅ גרסה שוחזרה: '+name+(migrated>0?' | המרת חלוקה שנתית ל-'+migrated+' פעימות בוצעה אוטומטית':''));
   }catch(e){ toast('⚠️ שגיאת שחזור: '+e.message); }
 }
 
@@ -1762,7 +1800,10 @@ function showBudgetDetail(bid){
   container.innerHTML=`<div class="card mb5">
     <div class="card-hdr">
       <span class="card-title" style="color:${b.color}">📋 פירוט תקציב: ${b.name}</span>
-      <button class="btn btn-g btn-sm" onclick="document.getElementById('budget-detail-area').innerHTML='';document.getElementById('budget-detail-area').dataset.open=''">✕ סגור</button>
+      <div style="display:flex;gap:.4rem">
+        <button class="btn btn-g btn-sm" onclick="openBudgetModal('${bid}')">✏️ ערוך פעימות</button>
+        <button class="btn btn-g btn-sm" onclick="document.getElementById('budget-detail-area').innerHTML='';document.getElementById('budget-detail-area').dataset.open=''">✕ סגור</button>
+      </div>
     </div>
     <div class="card-body">
       <div class="g2 mb5">
@@ -1787,7 +1828,7 @@ function showBudgetDetail(bid){
             cats.forEach(c=>{ totalPlannedByCat[c.id]=pulses.reduce((s,p)=>s+((p.allocations&&p.allocations[c.id])||0),0); });
             const grandTotal=totalPlannedPers+cats.reduce((s,c)=>s+totalPlannedByCat[c.id],0);
             if(!pulses.length) return '<div class="fxs t3">אין פעימות מוגדרות</div>';
-            if(!hasPulseAllocs) return `<div class="fxs t3" style="color:var(--text2)">טיפ: ניתן להגדיר חלוקת כל פעימה לפי קטגוריה בעת עריכת התקציב.</div>`;
+            if(!hasPulseAllocs) return `<div class="fxs t3" style="color:var(--text2)">טיפ: לחץ <button class="btn btn-g btn-sm" onclick="openBudgetModal('${bid}')" style="font-size:.75rem;padding:.15rem .5rem;display:inline-flex">✏️ ערוך פעימות</button> כדי להגדיר את חלוקת כל פעימה לפי קטגוריה.</div>`;
             // Bar across all pulses combined
             let barHtml='';
             if(grandTotal>0){
@@ -1846,7 +1887,8 @@ function showBudgetDetail(bid){
             const pct=persPlanned>0?Math.min(100,committedFiltered/persPlanned*100):null;
             const barColor=pct!==null?(pct>95?'var(--red)':pct>80?'var(--amber)':'var(--primary)'):'var(--primary)';
             let summary='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.4rem;margin-bottom:.6rem">';
-            summary+='<div style="text-align:center;padding:.35rem;background:var(--surface2);border-radius:4px"><div class="fxs t3 mb1">מתוכנן ('+periodLabel+')</div><div class="fw8 fxs">'+(persPlanned>0?fmt(persPlanned):'<span class="t3">—</span>')+'</div></div>';
+            const persPlannedLabel='מתוכנן'+( persPlanned>0?' ('+periodLabel+')':' — <a href="#" onclick="openBudgetModal(\''+bid+'\');return false" style="color:var(--primary);font-size:.68rem">הגדר חלוקה</a>' );
+            summary+='<div style="text-align:center;padding:.35rem;background:var(--surface2);border-radius:4px"><div class="fxs t3 mb1">'+persPlannedLabel+'</div><div class="fw8 fxs">'+(persPlanned>0?fmt(persPlanned):'<span class="t3">לא הוגדר</span>')+'</div></div>';
             summary+='<div style="text-align:center;padding:.35rem;background:var(--surface2);border-radius:4px"><div class="fxs t3 mb1">הוקצה בפועל</div><div class="fw8 fxs" style="color:var(--primary)">'+fmt(committedFiltered)+'</div></div>';
             summary+='<div style="text-align:center;padding:.35rem;background:var(--surface2);border-radius:4px"><div class="fxs t3 mb1">יתרה</div><div class="fw7 fxs '+(remaining!==null?(remaining<0?'tr':'tg'):'')+'">'+(remaining!==null?fmt(remaining):'<span class="t3">—</span>')+'</div></div>';
             summary+='</div>';
@@ -2411,6 +2453,19 @@ function deleteEmp(){
 // ─── EXPENSE MODAL ────────────────────────────────────────────────────────────
 
 // ─── SETTINGS ─────────────────────────────────────────────────────────────────
+function runYearlyPlanMigration(){
+  const migrated=_migrateYearlyPlanToPulses(S);
+  const el=document.getElementById('migrate-result');
+  if(migrated===0){
+    if(el) el.textContent='אין פעימות להמרה (ייתכן שכבר בוצעה, או שאין נתוני yearlyPlan)';
+    toast('אין מה להמיר');
+    return;
+  }
+  save(); render();
+  if(el) el.textContent='✅ הומרו '+migrated+' פעימות';
+  toast('✅ הומרו '+migrated+' פעימות — החלוקה עודכנה');
+}
+
 function renderSettings(){
   document.getElementById('s-lab-name').value=(S.settings&&S.settings.labName)||'';
   document.getElementById('s-dollar-rate').value=(S.settings&&S.settings.dollarRate)||3.65;
